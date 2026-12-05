@@ -23,7 +23,13 @@ html[data-theme="light"]{
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
 body{margin:0; background:var(--bg); color:var(--text); font-family:sans-serif; font-size:17px; line-height:1.65;}
 header{position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--border); padding:10px 14px; display:flex; align-items:center; gap:10px; z-index:5;}
-header .ttl{font-weight:bold; font-size:18px; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+header .ttl{font-weight:bold; font-size:18px; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+header button.small{white-space:nowrap; flex:0 0 auto;}
+@media (max-width:899px){
+header{gap:6px; padding:8px 10px;}
+header .ttl{font-size:16px;}
+header button.small{padding:6px 8px; min-height:40px; font-size:15px;}
+}
 main{max-width:720px; margin:0 auto; padding:14px 14px 40px;}
 button{font:inherit; cursor:pointer; border-radius:12px; border:1px solid var(--border); background:var(--surface2); color:var(--text); padding:14px 16px; min-height:52px; width:100%; text-align:left;}
 button:active{opacity:.75;}
@@ -151,6 +157,7 @@ var CLS_LABEL={0:"未分類", 1:"全くわからない", 2:"少しわかる"};
 function applyTheme(){
 var t=localStorage.getItem("cq_theme")||"dark";
 document.documentElement.setAttribute("data-theme", t==="light"?"light":"dark");
+var tb=document.getElementById("btn-theme"); if(tb) tb.textContent = t==="light" ? "☀️" : "🌙";
 }
 var sndOk=new Audio(SND_OK_URI), sndNg=new Audio(SND_NG_URI), curSnd=null;
 function soundOn(){ return localStorage.getItem("cq_sound")!=="off"; }
@@ -621,7 +628,8 @@ var pref=layoutPref();
 var pc = pref==="pc" || (pref==="auto" && !!(window.matchMedia && window.matchMedia("(min-width: 900px)").matches));
 document.documentElement.classList.toggle("pc", pc);
 var b=document.getElementById("btn-layout");
-if(b) b.textContent = pref==="pc" ? "🖥 PC" : (pref==="sp" ? "📱 スマホ" : "🔄 自動");
+if(b){ b.textContent = pc ? (pref==="pc" ? "🖥 PC" : (pref==="sp" ? "📱 スマホ" : "🔄 自動")) : (pref==="pc" ? "🖥" : (pref==="sp" ? "📱" : "🔄"));
+b.title = "表示モード：" + (pref==="pc" ? "PC固定" : (pref==="sp" ? "スマホ固定" : "自動")) + "（タップで切替）"; }
 }
 document.getElementById("btn-layout").addEventListener("click", function(){
 var cur=layoutPref(); var nxt = cur==="auto" ? "pc" : (cur==="pc" ? "sp" : "auto");
