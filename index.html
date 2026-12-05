@@ -581,7 +581,12 @@ document.getElementById("app").innerHTML="<p>問題データの読み込みに�
 });
 </script>
 <script>
-if("serviceWorker" in navigator){ window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); }); }
+if("serviceWorker" in navigator){
+var hadController=!!navigator.serviceWorker.controller;
+var refreshing=false;
+navigator.serviceWorker.addEventListener("controllerchange", function(){ if(!hadController || refreshing) return; refreshing=true; location.reload(); });
+window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").then(function(reg){ reg.update(); }).catch(function(){}); });
+}
 </script>
 </body>
 </html>
