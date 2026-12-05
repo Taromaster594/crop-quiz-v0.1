@@ -1,5 +1,5 @@
-var CACHE="cropquiz-pwa-v7";
-var ASSETS=["./","index.html","questions.json","media.js","manifest.json","icon.svg","sw.js"];
+var CACHE="cropquiz-pwa-v8";
+var ASSETS=["./","index.html","questions.json","media.js","qr.js","manifest.json","icon.svg","sw.js"];
 self.addEventListener("install",function(e){ e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(ASSETS); }).then(function(){ return self.skipWaiting(); })); });
 self.addEventListener("activate",function(e){ e.waitUntil(caches.keys().then(function(keys){ return Promise.all(keys.map(function(k){ return k===CACHE? null : caches.delete(k); })); }).then(function(){ return self.clients.claim(); })); });
 self.addEventListener("fetch",function(e){

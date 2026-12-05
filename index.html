@@ -74,6 +74,9 @@ h2{font-size:19px; margin:18px 0 8px;}
 .hidden{display:none;}
 textarea{width:100%; font:inherit; background:var(--surface2); color:var(--text); border:1px solid var(--border); border-radius:12px; padding:12px; min-height:150px; line-height:1.6;}
 input[type="file"]{font:inherit; color:var(--text); max-width:100%;}
+.qrbox{background:#ffffff; border-radius:12px; padding:14px; text-align:center;}
+.qrbox svg{width:min(78vw,330px); height:auto;}
+.qrbox img{width:min(78vw,330px); height:auto; image-rendering:pixelated;}
 .center{text-align:center;}
 
 /* ===== PC mode (html.pc is set by JS: auto = viewport >= 900px, or forced) ===== */
@@ -112,6 +115,7 @@ html.pc .partbtns button{min-height:40px;}
 </header>
 <main id="app"><p>読み込み中…</p></main>
 <script src="media.js"></script>
+<script src="qr.js"></script>
 <script>
 "use strict";
 var DATA=null, LESSONS={};
@@ -224,6 +228,11 @@ function applyImport(){
 var ta=document.getElementById("imp-text"); var text=ta? ta.value : "";
 var entries=parseImportText(text||"");
 if(!entries){ alert("読み込めませんでした。書き出したファイルの内容をそのまま貼ってください。"); return; }
+var r=applyImportEntries(entries);
+alert(r.n+"件の書き換えを読み込みました"+(r.skip?("／"+r.skip+"件は対象外でした"):""));
+showHome();
+}
+function applyImportEntries(entries){
 var byId={}; DATA.cards.forEach(function(c){ byId[c.id]=c; });
 var n=0, skip=0;
 Object.keys(entries).forEach(function(id){
@@ -235,14 +244,138 @@ if(typeof e.e==="string") patch.e=e.e;
 if(e.parts && typeof e.parts==="object"){ var ps={}; Object.keys(e.parts).forEach(function(k){ if(c.parts && c.parts[Number(k)] && typeof e.parts[k]==="string") ps[k]=e.parts[k]; }); if(Object.keys(ps).length) patch.parts=ps; }
 if(Object.keys(patch).length){ setCustom(id, patch); n++; } else { skip++; }
 });
-alert(n+"件の書き換えを読み込みました"+(skip?("／"+skip+"件は対象外でした"):""));
-showHome();
+return {n:n, skip:skip};
+}
+
+function bytesToB64url(bytes){
+var bin=""; for(var i=0;i<bytes.length;i++) bin+=String.fromCharCode(bytes[i]);
+return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function b64urlToBytes(str){
+var b64=str.replace(/-/g,"+").replace(/_/g,"/"); while(b64.length%4) b64+="=";
+var bin=atob(b64); var out=new Uint8Array(bin.length);
+for(var i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i);
+return out;
+}
+async function streamThrough(stream, bytes){
+var w=stream.writable.getWriter(); w.write(bytes); w.close();
+var r=stream.readable.getReader(); var chunks=[]; var total=0;
+while(true){ var res=await r.read(); if(res.done) break; chunks.push(res.value); total+=res.value.length; }
+var out=new Uint8Array(total); var off=0;
+chunks.forEach(function(ch){ out.set(ch, off); off+=ch.length; });
+return out;
+}
+async function compressPayload(entries){
+var bytes=new TextEncoder().encode(JSON.stringify(entries));
+if(typeof CompressionStream!=="undefined"){
+try{ var comp=await streamThrough(new CompressionStream("deflate-raw"), bytes); return "z"+bytesToB64url(comp); }catch(e){}
+}
+return "r"+bytesToB64url(bytes);
+}
+async function decompressPayload(payload){
+try{
+var mode=payload.charAt(0); var bytes=b64urlToBytes(payload.slice(1));
+if(mode==="z"){ if(typeof DecompressionStream==="undefined") return null; bytes=await streamThrough(new DecompressionStream("deflate-raw"), bytes); }
+else if(mode!=="r"){ return null; }
+return JSON.parse(new TextDecoder().decode(bytes));
+}catch(e){ return null; }
+}
+function siteBaseUrl(){
+if(typeof location!=="undefined" && location.origin){ return location.origin + location.pathname; }
+return "https://taromaster594.github.io/crop-quiz-v0.1/";
+}
+async function buildQrUrls(){
+var payload=await compressPayload(cstore.get());
+var base=siteBaseUrl();
+if(payload.length<=1100) return [base+"#cq="+payload];
+var sid=Math.random().toString(36).slice(2,6);
+var size=1000; var n=Math.ceil(payload.length/size); var urls=[];
+for(var i=0;i<n;i++){ urls.push(base+"#cq="+sid+"."+i+"."+n+"."+payload.slice(i*size,(i+1)*size)); }
+return urls;
+}
+function clearQrTimer(){ if(state.qrTimer && typeof window!=="undefined" && window.clearInterval){ window.clearInterval(state.qrTimer); } state.qrTimer=null; }
+async function renderQrScreen(){
+clearQrTimer();
+state.screen="qr"; state.editing=null;
+document.getElementById("hdr-title").textContent="QRコードでスマホへ送る";
+document.getElementById("app").innerHTML='<div class="card">QRコードを生成中…</div>';
+state.qrUrls=await buildQrUrls(); state.qrIdx=0;
+drawQrScreen();
+}
+function drawQrScreen(){
+var urls=state.qrUrls||[]; var i=state.qrIdx||0; var url=urls[i]||"";
+var h="";
+if(customCount()===0){ h+='<div class="card">まだ書き換えた答えがありません。先に答えを書き換えてから送ってください。</div>'; }
+h+='<div class="card"><div class="meta">スマホのカメラで読み取ると、そのまま書き換えが反映されます（ファイル不要・通信なし）。</div>';
+if(urls.length>1) h+='<div>データが大きいので '+urls.length+' 枚に分かれています。全部のQRを順番に読み取ってください（順番が前後しても大丈夫です）。</div>';
+h+='</div>';
+h+='<div class="qrbox" id="qrbox"></div>';
+h+='<div class="meta" style="text-align:center;">QR '+(i+1)+' / '+urls.length+'</div>';
+if(urls.length>1){
+h+='<div class="row"><button data-act="qr-prev">← 前のQR</button><button data-act="qr-next">次のQR →</button></div>';
+h+='<div class="row"><button data-act="qr-auto">'+(state.qrTimer?'自動めくり停止':'自動でめくる（2.5秒ごと）')+'</button></div>';
+}
+h+='<div class="row"><button data-act="transfer">移行画面に戻る</button></div>';
+h+=kbdHelp();
+document.getElementById("app").innerHTML=h;
+window.scrollTo(0,0);
+var box=document.getElementById("qrbox");
+if(box){
+if(typeof qrcode!=="undefined" && url){
+try{ var qr=qrcode(0,"L"); qr.addData(url,"Byte"); qr.make(); box.innerHTML=qr.createImgTag(6,12); }
+catch(e){ box.innerHTML='<div style="color:#000;">QR生成に失敗しました。ファイル書き出しを使ってください。</div>'; }
+} else {
+box.innerHTML='<textarea readonly style="background:#fff; color:#000;">'+esc(url)+'</textarea>';
+}
+}
+}
+async function finishImport(payload){
+var entries=await decompressPayload(payload);
+if(!entries){ alert("QRのデータを読み取れませんでした"); showHome(); return; }
+var r=applyImportEntries(entries);
+state.screen="imported"; state.editing=null;
+document.getElementById("hdr-title").textContent="読み込み完了";
+document.getElementById("app").innerHTML='<div class="card"><div class="meta">QRコードから読み込みました</div><div>✅ '+r.n+' 件の書き換えを反映しました'+(r.skip?('／'+r.skip+'件は対象外でした'):'')+'</div></div><div class="row"><button class="primary" data-act="home">ホームへ</button></div>';
+window.scrollTo(0,0);
+}
+function renderReceive(got, n){
+state.screen="receive"; state.editing=null;
+document.getElementById("hdr-title").textContent="QRデータ受信中";
+document.getElementById("app").innerHTML='<div class="card"><div class="meta">分割されたQRコードを受信しています</div><div>'+got+' / '+n+' 枚 受信済み</div><div>パソコン画面の次のQRコードを、スマホのカメラで読み取ってください。全部そろうと自動で反映されます。</div></div><div class="row"><button data-act="recv-cancel">受信をやめる</button></div>';
+window.scrollTo(0,0);
+}
+async function handleHashImport(hashStr){
+var h = hashStr!==undefined ? hashStr : (typeof location!=="undefined" ? location.hash : "");
+if(!h || h.indexOf("#cq=")!==0) return false;
+if(typeof history!=="undefined" && history.replaceState && typeof location!=="undefined"){ try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){} }
+var body=h.slice(4);
+var m=body.match(/^([a-z0-9]+)\.(\d+)\.(\d+)\.([\s\S]+)$/);
+if(m){
+var sid=m[1], idx=Number(m[2]), total=Number(m[3]), data=m[4];
+var all=null;
+try{ all=JSON.parse(localStorage.getItem("cq_chunks")||"null"); }catch(e){}
+if(!all || all.sid!==sid || all.n!==total) all={sid:sid, n:total, parts:{}};
+all.parts[idx]=data;
+localStorage.setItem("cq_chunks", JSON.stringify(all));
+var got=Object.keys(all.parts).length;
+if(got>=total){
+var payload=""; for(var i=0;i<total;i++) payload+=all.parts[i];
+localStorage.removeItem("cq_chunks");
+await finishImport(payload);
+} else { renderReceive(got, total); }
+return true;
+}
+await finishImport(body);
+return true;
 }
 function renderTransfer(){
 state.screen="transfer"; state.editing=null;
 document.getElementById("hdr-title").textContent="答えデータの移行";
 var h="";
 h+='<div class="card"><div class="meta">書き換えた答えは '+customCount()+' 件（この端末の中に保存されています）</div><div>別の端末へは、①ここでファイルに書き出し → ②ファイルを移動 → ③移動先で読み込み、の順で引き継げます。読み込みは今ある書き換えに上書きマージされます。</div></div>';
+h+="<h2>QRコードでスマホへ送る</h2>";
+h+='<div class="meta">パソコンで開いている時に便利です。QRコードを表示してスマホのカメラで読み取ると、ファイルなしで書き換えがそのまま反映されます。データが大きい時は自動で複数枚に分かれます。</div>';
+h+='<div class="row"><button class="primary" data-act="qr-show">QRコードを表示する</button></div>';
 h+="<h2>書き出し</h2>";
 h+='<textarea id="exp-text" readonly>'+esc(buildExportText())+'</textarea>';
 h+='<div class="row"><button class="primary" data-act="dl-export">ファイルとしてダウンロード</button></div>';
@@ -381,6 +514,7 @@ state.screen = state.mode==="flash" ? "flash" : "quiz";
 renderCurrent();
 }
 function showHome(){
+clearQrTimer();
 state.screen="home"; state.queue=[]; state.partSession=false;
 document.getElementById("hdr-title").textContent="作物学1問1答";
 var p=store.get(); var totalAns=0, totalOk=0;
@@ -469,7 +603,12 @@ else if(act==="edit"){ state.editing={kind:b.getAttribute("data-kind"), pi:(b.ge
 else if(act==="edit-cancel"){ state.editing=null; renderCurrent(); }
 else if(act==="edit-save"){ saveEdit(b); }
 else if(act==="edit-reset"){ resetEdit(b); }
-else if(act==="transfer"){ renderTransfer(); }
+else if(act==="transfer"){ clearQrTimer(); renderTransfer(); }
+else if(act==="qr-show"){ renderQrScreen(); }
+else if(act==="qr-prev"){ if(state.qrUrls && state.qrUrls.length){ state.qrIdx=(state.qrIdx+state.qrUrls.length-1)%state.qrUrls.length; drawQrScreen(); } }
+else if(act==="qr-next"){ if(state.qrUrls && state.qrUrls.length){ state.qrIdx=(state.qrIdx+1)%state.qrUrls.length; drawQrScreen(); } }
+else if(act==="qr-auto"){ if(state.qrTimer){ clearQrTimer(); } else if(typeof window!=="undefined" && window.setInterval){ state.qrTimer=window.setInterval(function(){ if(state.screen!=="qr"){ clearQrTimer(); return; } if(state.qrUrls && state.qrUrls.length>1){ state.qrIdx=(state.qrIdx+1)%state.qrUrls.length; drawQrScreen(); } }, 2500); } drawQrScreen(); }
+else if(act==="recv-cancel"){ localStorage.removeItem("cq_chunks"); showHome(); }
 else if(act==="dl-export"){ downloadExport(); }
 else if(act==="imp-apply"){ applyImport(); }
 else if(act==="cust-clear"){ if(confirm("書き換えた答えを全部消して、元の答えに戻しますか？")){ localStorage.removeItem("cq_custom"); renderTransfer(); } }
@@ -858,7 +997,7 @@ applyLayout();
 applyTheme();
 updateSoundBtn();
 fetch("questions.json").then(function(r){ return r.json(); }).then(function(d){
-DATA=d; DATA.cards.forEach(function(c){ if(c.image && typeof IMG_MAP!=="undefined"){ c.image=IMG_MAP[c.image]||c.image; } }); LESSONS=d.lessons; showHome();
+DATA=d; DATA.cards.forEach(function(c){ if(c.image && typeof IMG_MAP!=="undefined"){ c.image=IMG_MAP[c.image]||c.image; } }); LESSONS=d.lessons; showHome(); handleHashImport();
 }).catch(function(e){
 document.getElementById("app").innerHTML="<p>問題データの読み込みに失敗しました。</p>";
 });
