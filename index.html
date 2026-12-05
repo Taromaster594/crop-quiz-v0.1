@@ -72,6 +72,8 @@ h2{font-size:19px; margin:18px 0 8px;}
 .lesson-btn{margin-bottom:10px;}
 .lesson-btn .sub{color:var(--muted); font-size:14px;}
 .hidden{display:none;}
+textarea{width:100%; font:inherit; background:var(--surface2); color:var(--text); border:1px solid var(--border); border-radius:12px; padding:12px; min-height:150px; line-height:1.6;}
+input[type="file"]{font:inherit; color:var(--text); max-width:100%;}
 .center{text-align:center;}
 
 /* ===== PC mode (html.pc is set by JS: auto = viewport >= 900px, or forced) ===== */
@@ -125,6 +127,139 @@ p[id]={ correct: !!correct, cls: (cls!==undefined? cls : (old.cls||0)), parts: o
 store.set(p);
 }
 function setCls(id, cls){ var p=store.get(); if(p[id]){ p[id].cls=cls; store.set(p); } }
+
+var cstore={
+get:function(){ try{ return JSON.parse(localStorage.getItem("cq_custom")||"{}"); }catch(e){ return {}; } },
+set:function(p){ localStorage.setItem("cq_custom", JSON.stringify(p)); }
+};
+function cust(id){ var p=cstore.get(); return p[id]||{}; }
+function ansOf(c){ var cu=cust(c.id); return (cu.a!==undefined)? cu.a : c.answer; }
+function expOf(c){ var cu=cust(c.id); return (cu.e!==undefined)? cu.e : c.explanation; }
+function partAns(c,i){ var cu=cust(c.id); return (cu.parts && cu.parts[i]!==undefined)? cu.parts[i] : c.parts[i].answer; }
+function setCustom(id, patch){
+var p=cstore.get(); var e=p[id]||{};
+for(var k in patch){
+if(k==="parts" && patch.parts && e.parts){ var merged={}; var kk; for(kk in e.parts) merged[kk]=e.parts[kk]; for(kk in patch.parts) merged[kk]=patch.parts[kk]; e.parts=merged; }
+else if(patch[k]===undefined){ delete e[k]; }
+else { e[k]=patch[k]; }
+}
+if(e.parts && Object.keys(e.parts).length===0) delete e.parts;
+if(Object.keys(e).length===0) delete p[id]; else p[id]=e;
+cstore.set(p);
+}
+function customCount(){ return Object.keys(cstore.get()).length; }
+function editBtn(kind, pi){
+return '<div class="row"><button data-act="edit" data-kind="'+kind+'"'+(pi!==undefined?(' data-pi="'+pi+'"'):'')+'>✎ '+(kind==='exp'?'解説':'答え')+'を自分の答えに書き換える</button></div>';
+}
+function editorHtml(kind, pi, c){
+var cur = kind==='ans'? ansOf(c) : kind==='exp'? expOf(c) : partAns(c, pi);
+var orig = kind==='ans'? (c.answer||"") : kind==='exp'? (c.explanation||"") : c.parts[pi].answer;
+var h='<div class="card"><div class="meta">'+(kind==='exp'?'解説':'答え')+'を編集（この端末に保存されます。元の答えには戻せます）</div>';
+h+='<textarea id="edit-text">'+esc(cur)+'</textarea>';
+h+='<div class="row"><button class="primary" data-act="edit-save" data-kind="'+kind+'"'+(pi!==undefined?(' data-pi="'+pi+'"'):'')+'>保存する</button><button data-act="edit-cancel">キャンセル</button></div>';
+if(cur!==orig) h+='<div class="row"><button data-act="edit-reset" data-kind="'+kind+'"'+(pi!==undefined?(' data-pi="'+pi+'"'):'')+'>元の答えに戻す</button></div>';
+h+='<div class="meta">元の答え：</div><div class="atext">'+nl(orig)+'</div></div>';
+return h;
+}
+function editTargetCard(){ var e=current(); return (e && e.pi!==undefined)? e.c : e; }
+function saveEdit(b){
+var kind=b.getAttribute("data-kind"); var piAttr=b.getAttribute("data-pi"); var pi=(piAttr!==null && piAttr!==undefined)? Number(piAttr) : undefined;
+var ta=document.getElementById("edit-text"); if(!ta) return;
+var v=ta.value; var c=editTargetCard(); if(!c) return;
+if(kind==="ans"){ setCustom(c.id, {a: (v===c.answer)? undefined : v}); }
+else if(kind==="exp"){ setCustom(c.id, {e: (v===(c.explanation||""))? undefined : v}); }
+else if(kind==="part"){ var orig=c.parts[pi].answer; var cu=cust(c.id); var parts={}; if(cu.parts){ for(var k in cu.parts) parts[k]=cu.parts[k]; } if(v===orig) delete parts[pi]; else parts[pi]=v; setCustom(c.id, {parts: parts}); }
+state.editing=null; renderCurrent();
+}
+function resetEdit(b){
+var kind=b.getAttribute("data-kind"); var piAttr=b.getAttribute("data-pi"); var pi=(piAttr!==null && piAttr!==undefined)? Number(piAttr) : undefined;
+var c=editTargetCard(); if(!c) return;
+if(kind==="ans") setCustom(c.id, {a: undefined});
+else if(kind==="exp") setCustom(c.id, {e: undefined});
+else if(kind==="part"){ var cu=cust(c.id); var parts={}; if(cu.parts){ for(var k in cu.parts) parts[k]=cu.parts[k]; } delete parts[pi]; setCustom(c.id, {parts: parts}); }
+state.editing=null; renderCurrent();
+}
+function buildExportText(){
+var p=cstore.get(); var ids=Object.keys(p);
+var payload={format:"cropquiz-custom-answers", version:1, exported:new Date().toISOString(), entries:p};
+var lines=[];
+lines.push("作物学1問1答 カスタム回答データ");
+lines.push("書き出し日時: "+payload.exported);
+lines.push("件数: "+ids.length);
+lines.push("---- ここから下は読み込み用データです。書き換えないでください ----");
+lines.push(JSON.stringify(payload));
+lines.push("---- ここまで ----");
+lines.push("");
+lines.push("【書き換えた答えの一覧】");
+DATA.cards.forEach(function(c){ var cu=p[c.id]; if(!cu) return; lines.push(""); lines.push("■ "+c.lessonTitle+" ・ "+c.title);
+if(cu.a!==undefined) lines.push("答え:\n"+cu.a);
+if(cu.e!==undefined) lines.push("解説:\n"+cu.e);
+if(cu.parts){ Object.keys(cu.parts).forEach(function(k){ if(c.parts && c.parts[Number(k)]) lines.push(c.parts[Number(k)].label+":\n"+cu.parts[k]); }); }
+});
+return lines.join("\n");
+}
+function parseImportText(text){
+if(!text) return null;
+var lines=String(text).split(/\r?\n/);
+for(var i=0;i<lines.length;i++){
+if(lines[i].indexOf("読み込み用データ")>=0){
+for(var j=i+1;j<lines.length;j++){ if(lines[j].trim()){ try{ var jj=JSON.parse(lines[j]); if(jj && jj.format==="cropquiz-custom-answers" && jj.entries) return jj.entries; }catch(e){} break; } }
+}
+}
+try{ var j2=JSON.parse(String(text).trim()); if(j2 && j2.entries) return j2.entries; }catch(e){}
+return null;
+}
+function downloadExport(){
+if(!document.createElement || typeof URL==="undefined" || !URL.createObjectURL) return;
+try{
+var text=buildExportText();
+var blob=new Blob([text], {type:"text/plain;charset=utf-8"});
+var url=URL.createObjectURL(blob);
+var a=document.createElement("a"); a.href=url; a.download="cropquiz-custom-answers.txt";
+document.body.appendChild(a); a.click();
+setTimeout(function(){ URL.revokeObjectURL(url); if(a.parentNode) a.parentNode.removeChild(a); }, 500);
+}catch(e){ alert("ダウンロードできませんでした。上のテキストをコピーして保存してください。"); }
+}
+function applyImport(){
+var ta=document.getElementById("imp-text"); var text=ta? ta.value : "";
+var entries=parseImportText(text||"");
+if(!entries){ alert("読み込めませんでした。書き出したファイルの内容をそのまま貼ってください。"); return; }
+var byId={}; DATA.cards.forEach(function(c){ byId[c.id]=c; });
+var n=0, skip=0;
+Object.keys(entries).forEach(function(id){
+var c=byId[id]; var e=entries[id];
+if(!c || !e || typeof e!=="object"){ skip++; return; }
+var patch={};
+if(typeof e.a==="string") patch.a=e.a;
+if(typeof e.e==="string") patch.e=e.e;
+if(e.parts && typeof e.parts==="object"){ var ps={}; Object.keys(e.parts).forEach(function(k){ if(c.parts && c.parts[Number(k)] && typeof e.parts[k]==="string") ps[k]=e.parts[k]; }); if(Object.keys(ps).length) patch.parts=ps; }
+if(Object.keys(patch).length){ setCustom(id, patch); n++; } else { skip++; }
+});
+alert(n+"件の書き換えを読み込みました"+(skip?("／"+skip+"件は対象外でした"):""));
+showHome();
+}
+function renderTransfer(){
+state.screen="transfer"; state.editing=null;
+document.getElementById("hdr-title").textContent="答えデータの移行";
+var h="";
+h+='<div class="card"><div class="meta">書き換えた答えは '+customCount()+' 件（この端末の中に保存されています）</div><div>別の端末へは、①ここでファイルに書き出し → ②ファイルを移動 → ③移動先で読み込み、の順で引き継げます。読み込みは今ある書き換えに上書きマージされます。</div></div>';
+h+="<h2>書き出し</h2>";
+h+='<textarea id="exp-text" readonly>'+esc(buildExportText())+'</textarea>';
+h+='<div class="row"><button class="primary" data-act="dl-export">ファイルとしてダウンロード</button></div>';
+h+="<h2>読み込み</h2>";
+h+='<div class="meta">書き出したファイルを選ぶか、ファイルの内容をそのまま下に貼ってください。</div>';
+h+='<div class="card"><input type="file" id="imp-file" accept=".txt,.json,text/plain,application/json"></div>';
+h+='<textarea id="imp-text" placeholder="ここにファイルの内容を貼り付けても読み込めます"></textarea>';
+h+='<div class="row"><button class="primary" data-act="imp-apply">読み込む</button></div>';
+h+="<h2>リセット</h2>";
+h+='<div class="row"><button data-act="cust-clear">カスタム回答を全部消す（元の答えに戻る）</button></div>';
+h+='<div class="row"><button data-act="home">ホームに戻る</button></div>';
+h+=kbdHelp();
+document.getElementById("app").innerHTML=h;
+window.scrollTo(0,0);
+var fi=document.getElementById("imp-file");
+if(fi && fi.addEventListener){ fi.addEventListener("change", function(){ var f=fi.files && fi.files[0]; if(!f) return; var r=new FileReader(); r.onload=function(){ var ta=document.getElementById("imp-text"); if(ta) ta.value=String(r.result||""); }; r.readAsText(f); }); }
+}
 function isMulti(c){ return !!(c.parts && c.parts.length>1); }
 function storedParts(id){ var r=prog(id); return (r && r.parts)? r.parts : {}; }
 function aggregateCls(c, marks){
@@ -209,7 +344,7 @@ if(!cards || cards.length===0){ alert("該当する問題がありません"); r
 if(appMode()==="flash"){ startFlash(shuffle? shuffled(cards): cards.slice(), false); }
 else{ startSession(shuffle? shuffled(cards): cards.slice()); }
 }
-function resetCardState(){ state.revealed=false; state.selected=0; state.graded=false; state.selfMarked=false; state.lastCorrect=null; state.partMarks={}; state.partClsSel=null; }
+function resetCardState(){ state.revealed=false; state.selected=0; state.graded=false; state.selfMarked=false; state.lastCorrect=null; state.partMarks={}; state.partClsSel=null; state.editing=null; }
 function partMode(){ var e=current(); return !!(e && e.pi!==undefined); }
 function renderCurrent(){ if(state.mode==="flash"){ renderFlash(); } else { renderCard(); } }
 function switchMode(){
@@ -291,6 +426,9 @@ if(figureCards().length){
 h+="<h2>図が必要な問題</h2>";
 h+='<button class="lesson-btn" data-act="figures">図を見ないと解けない問題（'+figureCards().length+'問）<br><span class="sub">1問1答からは外してあります。問題・選択肢・答え・解説をそのまま表示するので、元のプリントの図と照らして直接確認できます</span></button>';
 }
+h+='<h2>自分の答え（カスタム回答）</h2>';
+h+='<div class="meta">表示される答えを、自分の用意した回答に書き換えられます（単語帳・テスト・復習の全モードに反映、この端末に保存）。書き換えた答えは '+customCount()+' 件です。ファイルに書き出して別の端末で読み込めば、スマホとパソコンで引き継げます。</div>';
+h+='<div class="row"><button data-act="transfer">答えデータを書き出し／読み込み</button></div>';
 h+='<div class="row"><button data-act="reset">進捗リセット</button></div>';
 h+=kbdHelp();
 document.getElementById("app").innerHTML=h;
@@ -327,6 +465,14 @@ else if(act==="pm-ok"){ markPartSingle(true); }
 else if(act==="pm-ng"){ markPartSingle(false); }
 else if(act==="pm-cls"){ var e=current(); var sp=storedParts(e.c.id); var m=sp[e.pi]||{correct:false,cls:0}; m.cls=Number(b.getAttribute("data-cls")); var marks=storedParts(e.c.id); marks[e.pi]=m; savePartResult(e.c, marks); renderCard(); }
 else if(act==="next"){ nextCard(); }
+else if(act==="edit"){ state.editing={kind:b.getAttribute("data-kind"), pi:(b.getAttribute("data-pi")!==null && b.getAttribute("data-pi")!==undefined)? Number(b.getAttribute("data-pi")) : undefined}; state.revealed=true; renderCurrent(); }
+else if(act==="edit-cancel"){ state.editing=null; renderCurrent(); }
+else if(act==="edit-save"){ saveEdit(b); }
+else if(act==="edit-reset"){ resetEdit(b); }
+else if(act==="transfer"){ renderTransfer(); }
+else if(act==="dl-export"){ downloadExport(); }
+else if(act==="imp-apply"){ applyImport(); }
+else if(act==="cust-clear"){ if(confirm("書き換えた答えを全部消して、元の答えに戻しますか？")){ localStorage.removeItem("cq_custom"); renderTransfer(); } }
 else if(act==="home"){ showHome(); }
 });
 function showFigures(){
@@ -340,11 +486,11 @@ if(c.options && c.options.length){
 h+='<div class="card"><div class="meta">選択肢</div>';
 c.options.forEach(function(op){ h+='<div style="margin-bottom:8px;">'+nl(op)+"</div>"; });
 h+='<hr><div class="result-ok">正解：'+c.correct+'番</div>';
-if(c.explanation) h+='<div class="etext" style="margin-top:8px;">'+nl(c.explanation)+"</div>";
+if(c.explanation) h+='<div class="etext" style="margin-top:8px;">'+nl(expOf(c))+"</div>";
 h+="</div>";
 }else if(c.answer){
-h+='<div class="card"><div class="meta">答え</div><div class="atext">'+nl(c.answer)+"</div>";
-if(c.explanation) h+='<hr><div class="etext">'+nl(c.explanation)+"</div>";
+h+='<div class="card"><div class="meta">答え</div><div class="atext">'+nl(ansOf(c))+"</div>";
+if(c.explanation) h+='<hr><div class="etext">'+nl(expOf(c))+"</div>";
 h+="</div>";
 }
 });
@@ -357,7 +503,7 @@ function current(){ return state.queue[state.idx]; }
 function startSession(cards){
 if(cards.length===0){ alert("問題がありません"); return; }
 state.queue=cards; state.idx=0; state.sessionResults=[];
-state.selected=0; state.revealed=false; state.graded=false; state.selfMarked=false; state.lastCorrect=false; state.pmFor=null;
+state.selected=0; state.revealed=false; state.graded=false; state.selfMarked=false; state.lastCorrect=false; state.pmFor=null; state.editing=null;
 state.mode="test"; state.screen="quiz"; renderCard();
 }
 function clsButtons(c){
@@ -381,6 +527,7 @@ h+='<div class="quiz-grid"><div class="qcol"><div class="card"><div class="meta"
 h+='<div class="qtext">'+nl(c.question)+"</div>";
 if(c.image) h+='<img class="qimg" src="'+esc(c.image)+'" alt="問題の図">';
 h+="</div></div><div class=\"acol\">";
+if(state.editing){ h+=editorHtml(state.editing.kind, state.editing.pi, c); h+="</div></div>"; h+=kbdHelp(); document.getElementById("app").innerHTML=h; window.scrollTo(0,0); return; }
 if(c.type==="choice"){
 h+='<div class="opt-grid">';
 c.options.forEach(function(op,i){
@@ -395,8 +542,9 @@ h+='<div class="row"><button class="primary" data-act="grade" '+(state.selected?
 }else{
 h+='<div class="card">'+(state.lastCorrect?'<div class="result-ok">○ 正解！</div>':'<div class="result-ng">× 不正解</div>');
 h+='<div class="meta">正解：'+c.correct+'番</div>';
-if(c.explanation) h+='<div class="etext">'+nl(c.explanation)+"</div>";
+if(c.explanation) h+='<div class="etext">'+nl(expOf(c))+"</div>";
 h+="</div>";
+if(c.explanation) h+=editBtn("exp");
 if(!state.lastCorrect) h+=clsButtons(c);
 h+='<div class="row"><button class="primary" data-act="next">'+(state.idx+1>=state.queue.length?"結果を見る":"次の問題 →")+"</button></div>";
 }
@@ -406,9 +554,10 @@ h+=multiHtml(c);
 if(!state.revealed){
 h+='<div class="row"><button class="primary" data-act="reveal">答えを見る</button></div>';
 }else{
-h+='<div class="card"><div class="meta">答え</div><div class="atext">'+nl(c.answer)+"</div>";
-if(c.explanation) h+='<hr><div class="etext">'+nl(c.explanation)+"</div>";
+h+='<div class="card"><div class="meta">答え</div><div class="atext">'+nl(ansOf(c))+"</div>";
+if(c.explanation) h+='<hr><div class="etext">'+nl(expOf(c))+"</div>";
 h+="</div>";
+h+=editBtn("ans"); if(c.explanation) h+=editBtn("exp");
 if(!state.selfMarked){
 h+='<div class="row"><button data-act="mark-ok">○ わかった</button><button data-act="mark-ng">× わからなかった</button></div>';
 }else{
@@ -474,7 +623,8 @@ return h;
 h+='<div class="card"><div class="meta">答え（部分ごとに ○× を付けてください。次へ進む前なら押し直せます）</div>';
 c.parts.forEach(function(pt,i){
 var m=state.partMarks[i];
-h+='<div class="part"><div><b>'+esc(pt.label)+'</b></div><div class="atext">'+nl(pt.answer)+'</div>';
+h+='<div class="part"><div><b>'+esc(pt.label)+'</b></div><div class="atext">'+nl(partAns(c,i))+'</div>';
+h+='<div class="partbtns"><button data-act="edit" data-kind="part" data-pi="'+i+'">✎ この部分の答えを書き換える</button></div>';
 h+='<div class="partbtns"><button data-act="p-ok" data-pi="'+i+'" class="'+(m&&m.correct?"sel-ok":"")+'">○ わかった</button><button data-act="p-ng" data-pi="'+i+'" class="'+(m&&!m.correct?"sel-ng":"")+'">× わからなかった</button></div>';
 if(m && !m.correct){
 h+='<div class="partbtns">';
@@ -497,7 +647,7 @@ return h;
 }
 function startPartSession(list){
 state.queue=list; state.idx=0; state.sessionResults=[];
-state.selected=0; state.revealed=false; state.graded=false; state.selfMarked=false; state.lastCorrect=false; state.pmFor=null;
+state.selected=0; state.revealed=false; state.graded=false; state.selfMarked=false; state.lastCorrect=false; state.pmFor=null; state.editing=null;
 state.mode="test"; state.screen="quiz"; renderCard();
 }
 function markPartSingle(ok){
@@ -522,11 +672,13 @@ h+='<div class="quiz-grid"><div class="qcol"><div class="card"><div class="meta"
 h+='<div class="qtext">'+nl(c.question)+"</div>";
 if(c.image) h+='<img class="qimg" src="'+esc(c.image)+'" alt="問題の図">';
 h+="</div></div><div class=\"acol\">";
+if(state.editing){ h+=editorHtml(state.editing.kind, state.editing.pi, c); h+="</div></div>"; h+=kbdHelp(); document.getElementById("app").innerHTML=h; window.scrollTo(0,0); return; }
 h+='<div class="card"><b>'+esc(pt.label)+'</b> の部分だけ答えてください</div>';
 if(!state.revealed){
 h+='<div class="row"><button class="primary" data-act="reveal">答えを見る</button></div>';
 }else{
-h+='<div class="card"><div class="meta">答え（'+esc(pt.label)+'）</div><div class="atext">'+nl(pt.answer)+'</div></div>';
+h+='<div class="card"><div class="meta">答え（'+esc(pt.label)+'）</div><div class="atext">'+nl(partAns(c,entry.pi))+'</div></div>';
+h+=editBtn("part", entry.pi);
 if(!state.selfMarked){
 h+='<div class="row"><button data-act="pm-ok">○ わかった</button><button data-act="pm-ng">× わからなかった</button></div>';
 }else{
@@ -548,14 +700,14 @@ document.getElementById("app").innerHTML=h;
 window.scrollTo(0,0);
 }
 function nextCard(){
-state.idx++; state.selected=0; state.revealed=false; state.graded=false; state.selfMarked=false; state.lastCorrect=false; state.pmFor=null;
+state.idx++; state.selected=0; state.revealed=false; state.graded=false; state.selfMarked=false; state.lastCorrect=false; state.pmFor=null; state.editing=null;
 if(state.idx>=state.queue.length){ showSummary(); } else { renderCard(); }
 }
 function startFlash(cards, shuffle){
 if(!cards || cards.length===0){ alert("問題がありません"); return; }
 var q=cards.slice();
 if(shuffle){ for(var i=q.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=q[i]; q[i]=q[j]; q[j]=t; } }
-state.queue=q; state.idx=0; state.revealed=false; state.sessionResults=[];
+state.queue=q; state.idx=0; state.revealed=false; state.sessionResults=[]; state.editing=null;
 state.mode="flash"; state.screen="flash"; renderFlash();
 }
 function renderFlash(){
@@ -568,6 +720,7 @@ h+='<div class="quiz-grid"><div class="qcol"><div class="card"><div class="meta"
 h+='<div class="qtext">'+nl(c.question)+"</div>";
 if(c.image) h+='<img class="qimg" src="'+esc(c.image)+'" alt="問題の図">';
 h+="</div></div><div class=\"acol\">";
+if(state.editing){ h+=editorHtml(state.editing.kind, state.editing.pi, c); h+="</div></div>"; h+=kbdHelp(); document.getElementById("app").innerHTML=h; window.scrollTo(0,0); return; }
 if(c.type==="choice"){
 h+='<div class="opt-grid">';
 c.options.forEach(function(op,i){
@@ -582,20 +735,23 @@ h+='<div class="row"><button class="primary" data-act="f-reveal">答えを見る
 }else{
 if(c.type==="choice"){
 h+='<div class="card"><div class="result-ok">正解：'+c.correct+'番</div>';
-if(c.explanation) h+='<div class="etext" style="margin-top:6px;">'+nl(c.explanation)+"</div>";
+if(c.explanation) h+='<div class="etext" style="margin-top:6px;">'+nl(expOf(c))+"</div>";
 h+="</div>";
+if(c.explanation) h+=editBtn("exp");
 }else if(isMulti(c)){
 h+='<div class="card"><div class="meta">答え</div>';
-c.parts.forEach(function(pt){
-h+='<div class="part"><div><b>'+esc(pt.label)+'</b></div><div class="atext">'+nl(pt.answer)+"</div></div>";
+c.parts.forEach(function(pt,pi){
+h+='<div class="part"><div><b>'+esc(pt.label)+'</b></div><div class="atext">'+nl(partAns(c,pi))+"</div>";
+h+='<div class="partbtns"><button data-act="edit" data-kind="part" data-pi="'+pi+'">✎ この部分の答えを書き換える</button></div></div>';
 });
-if(c.explanation) h+='<hr><div class="etext">'+nl(c.explanation)+"</div>";
+if(c.explanation) h+='<hr><div class="etext">'+nl(expOf(c))+"</div>";
 h+="</div>";
 }else{
-h+='<div class="card"><div class="meta">答え</div><div class="atext">'+nl(c.answer)+"</div>";
-if(c.explanation) h+='<hr><div class="etext">'+nl(c.explanation)+"</div>";
+h+='<div class="card"><div class="meta">答え</div><div class="atext">'+nl(ansOf(c))+"</div>";
+if(c.explanation) h+='<hr><div class="etext">'+nl(expOf(c))+"</div>";
 h+="</div>";
 }
+h+=editBtn("ans"); if(c.explanation) h+=editBtn("exp");
 h+='<div class="row"><button data-act="f-reveal">答えを隠す</button></div>';
 }
 h+='<div class="partbtns"><button data-act="f-prev" '+(state.idx===0?"disabled":"")+'>← 前へ</button><button data-act="f-next">'+(state.idx+1>=state.queue.length?"一覧に戻る":"次へ →")+'</button><button data-act="home">終了</button></div>';
