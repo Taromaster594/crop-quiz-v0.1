@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>作物学1問1答</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#121218">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="作物学1問1答">
+
+<style>
+:root{
+--bg:#121218; --surface:#1d1d27; --surface2:#262633; --text:#f2f2f5; --muted:#a7a7b5;
+--border:#3a3a4a; --accent:#7cc47f; --accent-text:#0d1f0e; --danger:#e57373; --warn:#ffb74d;
+}
+html[data-theme="light"]{
+--bg:#f5f5f0; --surface:#ffffff; --surface2:#eceae2; --text:#1c1c22; --muted:#5c5c66;
+--border:#c9c9c0; --accent:#2e7d32; --accent-text:#ffffff; --danger:#c62828; --warn:#e65100;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+body{margin:0; background:var(--bg); color:var(--text); font-family:sans-serif; font-size:17px; line-height:1.65;}
+header{position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--border); padding:10px 14px; display:flex; align-items:center; gap:10px; z-index:5;}
+header .ttl{font-weight:bold; font-size:18px; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+main{max-width:720px; margin:0 auto; padding:14px 14px 40px;}
+button{font:inherit; cursor:pointer; border-radius:12px; border:1px solid var(--border); background:var(--surface2); color:var(--text); padding:14px 16px; min-height:52px; width:100%; text-align:left;}
+button:active{opacity:.75;}
+button.primary{background:var(--accent); color:var(--accent-text); border-color:var(--accent); font-weight:bold; text-align:center;}
+button.ghost{background:transparent;}
+button.small{width:auto; min-height:44px; padding:8px 14px; text-align:center;}
+button:disabled{opacity:.4;}
+.card{background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:14px;}
+.meta{color:var(--muted); font-size:14px; margin-bottom:6px;}
+.qtext{white-space:pre-wrap; word-break:break-word; font-size:18px;}
+.qimg{width:100%; height:auto; background:#ffffff; border-radius:10px; padding:6px; margin-top:10px; display:block;}
+.atext{white-space:pre-wrap; word-break:break-word;}
+.etext{white-space:pre-wrap; word-break:break-word; color:var(--muted); font-size:15px;}
+.opt{display:block; margin-bottom:10px; text-align:left;}
+.opt.sel{border-color:var(--accent); background:var(--surface); outline:2px solid var(--accent);}
+.opt.right{border-color:var(--accent); outline:2px solid var(--accent);}
+.opt.wrong{border-color:var(--danger); outline:2px solid var(--danger);}
+.row{display:flex; flex-direction:column; gap:10px; margin-top:12px;}
+.bar{height:10px; background:var(--surface2); border-radius:6px; overflow:hidden; margin:8px 0 14px;}
+.bar > div{height:100%; background:var(--accent); width:0%;}
+.result-ok{color:var(--accent); font-weight:bold; font-size:20px;}
+.result-ng{color:var(--danger); font-weight:bold; font-size:20px;}
+.cls button.sel{border-color:var(--warn); outline:2px solid var(--warn);}
+.markrow button.sel{border-color:var(--warn); outline:2px solid var(--warn); font-weight:bold;}
+.part{border-top:1px solid var(--border); padding:12px 0 4px;}
+.part:first-child{border-top:none;}
+.partbtns{display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 6px;}
+.partbtns button{width:auto; min-height:44px; padding:8px 16px; text-align:center;}
+.partbtns button.sel-ok{border-color:var(--accent); outline:2px solid var(--accent); font-weight:bold;}
+.partbtns button.sel-ng{border-color:var(--danger); outline:2px solid var(--danger); font-weight:bold;}
+.partbtns button.sel-cls{border-color:var(--warn); outline:2px solid var(--warn); font-weight:bold;}
+.fopt{display:block; border:1px solid var(--border); background:var(--surface2); border-radius:12px; padding:14px 16px; margin-bottom:10px; white-space:pre-wrap; word-break:break-word;}
+.fopt.right{border-color:var(--accent); outline:2px solid var(--accent);}
+.modetabs{display:flex; gap:8px; margin:4px 0 14px;}
+.modetabs button{flex:1; padding:14px 8px; font-size:17px; font-weight:bold;}
+.modetabs button.sel{border-color:var(--accent); outline:2px solid var(--accent);}
+.cardtools{display:flex; gap:8px; margin-bottom:10px;}
+.cardtools button{flex:1; padding:10px 8px; font-size:15px;}
+h2{font-size:19px; margin:18px 0 8px;}
+.lesson-btn{margin-bottom:10px;}
+.lesson-btn .sub{color:var(--muted); font-size:14px;}
+.hidden{display:none;}
+.center{text-align:center;}
+</style>
+</head>
+<body>
+<header>
+<button class="small ghost" id="btn-back" style="width:auto;">← 戻る</button>
+<div class="ttl" id="hdr-title">作物学1問1答</div>
+<button class="small ghost" id="btn-sound" style="width:auto;">🔊</button>
+<button class="small ghost" id="btn-theme" style="width:auto;">🌙/☀️</button>
+</header>
+<main id="app"><p>読み込み中…</p></main>
+<script src="media.js"></script>
+<script>
+"use strict";
+var DATA=null, LESSONS={};
+var state={ screen:"home", mode:"test", queue:[], idx:0, selected:0, revealed:false, graded:false, sessionResults:[] };
+var store={
+get:function(){ try{ return JSON.parse(localStorage.getItem("cq_progress")||"{}"); }catch(e){ return {}; } },
+set:function(p){ localStorage.setItem("cq_progress", JSON.stringify(p)); }
+};
+function prog(id){ var p=store.get(); return p[id]||null; }
+function saveResult(id, correct, cls){
+var p=store.get(); var old=p[id]||{};
+p[id]={ correct: !!correct, cls: (cls!==undefined? cls : (old.cls||0)) };
+store.set(p);
+}
+function setCls(id, cls){ var p=store.get(); if(p[id]){ p[id].cls=cls; store.set(p); } }
+function isMulti(c){ return !!(c.parts && c.parts.length>1); }
+function storedParts(id){ var r=prog(id); return (r && r.parts)? r.parts : {}; }
+function aggregateCls(c, marks){
+var has1=false, has2=false;
+c.parts.forEach(function(pt,i){ var m=marks[i]; if(m && !m.correct){ if((m.cls||0)===1) has1=true; else if((m.cls||0)===2) has2=true; } });
+return has1?1:(has2?2:0);
+}
+function savePartResult(c, marks){
+var p=store.get(); var old=p[c.id]||{};
+var allMarked=c.parts.every(function(pt,i){ return !!marks[i]; });
+var entry={ correct: old.correct||false, cls: old.cls||0, parts: marks };
+if(allMarked){
+entry.correct=c.parts.every(function(pt,i){ return marks[i].correct; });
+entry.cls=entry.correct?0:aggregateCls(c, marks);
+}
+p[c.id]=entry; store.set(p);
+return allMarked;
+}
+function wrongParts(){
+var out=[];
+DATA.cards.forEach(function(c){ if(!isMulti(c)) return; var sp=storedParts(c.id);
+c.parts.forEach(function(pt,i){ var m=sp[i]; if(m && !m.correct) out.push({c:c, pi:i}); }); });
+return out;
+}
+function esc(s){ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function nl(s){ return esc(s).replace(/\n/g,"<br>"); }
+var TYPE_LABEL={term:"用語説明", choice:"選択問題", fill:"空所補充", desc:"記述問題"};
+var CLS_LABEL={0:"未分類", 1:"全くわからない", 2:"少しわかる"};
+
+function applyTheme(){
+var t=localStorage.getItem("cq_theme")||"dark";
+document.documentElement.setAttribute("data-theme", t==="light"?"light":"dark");
+}
+var sndOk=new Audio(SND_OK_URI), sndNg=new Audio(SND_NG_URI), curSnd=null;
+function soundOn(){ return localStorage.getItem("cq_sound")!=="off"; }
+function updateSoundBtn(){ document.getElementById("btn-sound").textContent=soundOn()?"🔊":"🔇"; }
+function playSound(ok){
+if(!soundOn()) return;
+try{
+if(curSnd){ curSnd.pause(); curSnd.currentTime=0; }
+curSnd=ok?sndOk:sndNg;
+curSnd.currentTime=0;
+var p=curSnd.play(); if(p && p.catch) p.catch(function(){});
+}catch(e){}
+}
+document.getElementById("btn-sound").addEventListener("click", function(){
+localStorage.setItem("cq_sound", soundOn()?"off":"on"); updateSoundBtn();
+if(soundOn()) playSound(true);
+});
+document.getElementById("btn-theme").addEventListener("click", function(){
+var t=localStorage.getItem("cq_theme")||"dark";
+localStorage.setItem("cq_theme", t==="dark"?"light":"dark"); applyTheme();
+});
+document.getElementById("btn-back").addEventListener("click", function(){ back(); });
+window.__cqBack=function(){ if(state.screen==="home"){ return "exit"; } back(); return "ok"; };
+function back(){
+if(state.screen==="list"){ backToCard(); }
+else if(state.screen==="quiz"||state.screen==="summary"||state.screen==="flash"){ showHome(); }
+else if(state.screen!=="home"){ showHome(); }
+}
+
+function quizCards(){ return DATA.cards.filter(function(c){ return !c.figure; }); }
+function figureCards(){ return DATA.cards.filter(function(c){ return !!c.figure; }); }
+function lessonStats(lesson){
+var p=store.get(), ans=0, ok=0, total=0;
+DATA.cards.forEach(function(c){ if(c.lesson===lesson && !c.figure){ total++; var r=p[c.id]; if(r){ ans++; if(r.correct) ok++; } } });
+return {ans:ans, ok:ok, total:total};
+}
+function wrongCards(filter){
+var p=store.get();
+return DATA.cards.filter(function(c){ if(c.figure) return false; var r=p[c.id]; if(!r||r.correct) return false;
+if(filter==="all") return true;
+if(filter==="none") return (r.cls||0)===0;
+return (r.cls||0)===Number(filter); });
+}
+
+function appMode(){ return localStorage.getItem("cq_mode")==="flash" ? "flash" : "test"; }
+function shuffled(arr){ var q=arr.slice(); for(var i=q.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=q[i]; q[i]=q[j]; q[j]=t; } return q; }
+function openCards(cards, shuffle){
+if(!cards || cards.length===0){ alert("該当する問題がありません"); return; }
+if(appMode()==="flash"){ startFlash(shuffle? shuffled(cards): cards.slice(), false); }
+else{ startSession(shuffle? shuffled(cards): cards.slice()); }
+}
+function resetCardState(){ state.revealed=false; state.selected=0; state.graded=false; state.selfMarked=false; state.lastCorrect=null; state.partMarks={}; state.partClsSel=null; }
+function partMode(){ var e=current(); return !!(e && e.pi!==undefined); }
+function renderCurrent(){ if(state.mode==="flash"){ renderFlash(); } else { renderCard(); } }
+function switchMode(){
+if(partMode()){
+var seen={}, cards=[];
+state.queue.forEach(function(e){ if(!seen[e.c.id]){ seen[e.c.id]=1; cards.push(e.c); } });
+var curId=current().c.id, idx=0;
+cards.forEach(function(c,i){ if(c.id===curId) idx=i; });
+state.queue=cards; state.idx=idx; state.partSession=false; state.mode="flash"; state.screen="flash";
+localStorage.setItem("cq_mode","flash"); resetCardState(); renderFlash(); return;
+}
+state.mode = state.mode==="flash" ? "test" : "flash";
+localStorage.setItem("cq_mode", state.mode);
+state.screen = state.mode==="flash" ? "flash" : "quiz";
+resetCardState(); renderCurrent();
+}
+function renderQList(){
+state.screen="list";
+document.getElementById("hdr-title").textContent="問題一覧";
+var h='<div class="meta">タップでその問題へ直接移動します（モードは今のまま）。全'+state.queue.length+'件</div>';
+state.queue.forEach(function(item,i){
+var c=(item.pi!==undefined)? item.c : item;
+var label=(item.pi!==undefined)? (c.lessonTitle+" ・ "+c.parts[item.pi].label) : (c.lessonTitle+" ・ "+TYPE_LABEL[c.type]);
+var sn=c.question.split("\n")[0]; if(sn.length>42) sn=sn.slice(0,42)+"…";
+h+='<button class="lesson-btn" data-act="qjump" data-i="'+i+'">'+(i+1)+". "+esc(label)+'<br><span class="sub">'+esc(sn)+"</span></button>";
+});
+h+='<div class="row"><button data-act="qback">← 問題に戻る</button></div>';
+document.getElementById("app").innerHTML=h;
+window.scrollTo(0,0);
+}
+function backToCard(){
+state.screen = state.mode==="flash" ? "flash" : "quiz";
+renderCurrent();
+}
+function showHome(){
+state.screen="home"; state.queue=[]; state.partSession=false;
+document.getElementById("hdr-title").textContent="作物学1問1答";
+var p=store.get(); var totalAns=0, totalOk=0;
+quizCards().forEach(function(c){ var r=p[c.id]; if(r){ totalAns++; if(r.correct) totalOk++; } });
+var wrongAll=wrongCards("all").length, w1=wrongCards("1").length, w2=wrongCards("2").length, w0=wrongCards("none").length;
+var mode=appMode();
+var h="";
+h+='<div class="card"><div class="meta">全'+quizCards().length+'問'+(figureCards().length?('（＋図が必要な問題 '+figureCards().length+'問）'):'')+'</div><div>回答済み '+totalAns+'問 ／ 正解 '+totalOk+'問 ／ 間違い '+wrongAll+'問</div>';
+h+='<div class="bar"><div style="width:'+(quizCards().length? Math.round(totalAns/quizCards().length*100):0)+'%"></div></div>';
+h+='<div class="row"><button class="primary" data-act="open-all">'+(mode==="flash"?"単語帳：全問（順番通り）":"テスト：全問スタート")+'</button></div></div>';
+h+='<div class="modetabs"><button data-act="mode" data-m="flash" class="'+(mode==="flash"?"sel":"")+'">📖 単語帳モード</button><button data-act="mode" data-m="test" class="'+(mode==="test"?"sel":"")+'">✎ テストモード</button></div>';
+if(mode==="flash"){
+h+='<div class="meta">記録されません。問題を見てタップで答えを確認しながら覚える用です。途中の問題から始めたい時は、どれか開いて上の「☰ 問題一覧」から直接飛べます。</div>';
+h+='<button class="lesson-btn" data-act="open-shuffle">全問（シャッフル）</button>';
+Object.keys(LESSONS).forEach(function(k){
+var cnt=DATA.cards.filter(function(c){return c.lesson===Number(k);}).length;
+h+='<button class="lesson-btn" data-act="open-lesson" data-lesson="'+k+'">'+esc(LESSONS[k])+'<br><span class="sub">単語帳 ・ '+cnt+'問</span></button>';
+});
+if(wrongAll>0) h+='<button class="lesson-btn" data-act="open-wrong-flash">間違えた問題を単語帳で（'+wrongAll+'問）</button>';
+}else{
+h+='<div class="meta">解いて記録するモードです。途中の問題から始めたい時は、どれか開いて上の「☰ 問題一覧」から直接飛べます。</div>';
+h+='<button class="lesson-btn" data-act="open-shuffle">全問（シャッフル）</button>';
+Object.keys(LESSONS).forEach(function(k){
+var st=lessonStats(Number(k));
+h+='<button class="lesson-btn" data-act="open-lesson" data-lesson="'+k+'">'+esc(LESSONS[k])+'<br><span class="sub">回答 '+st.ans+'/'+st.total+'問 ・ 正解 '+st.ok+'問</span></button>';
+});
+h+="<h2>復習（間違えた問題）</h2>";
+h+='<button class="lesson-btn" data-act="review" data-f="all">間違い全部（'+wrongAll+'問）</button>';
+h+='<button class="lesson-btn" data-act="review" data-f="1">全くわからない（'+w1+'問）</button>';
+h+='<button class="lesson-btn" data-act="review" data-f="2">少しわかる（'+w2+'問）</button>';
+h+='<button class="lesson-btn" data-act="review" data-f="none">未分類の間違い（'+w0+'問）</button>';
+h+='<button class="lesson-btn" data-act="review-parts">間違えた部分だけ復習（'+wrongParts().length+'件）<br><span class="sub">穴埋めの①〜⑤や記述の部分ごとに、間違えた部分だけを出し直します</span></button>';
+}
+if(figureCards().length){
+h+="<h2>図が必要な問題</h2>";
+h+='<button class="lesson-btn" data-act="figures">図を見ないと解けない問題（'+figureCards().length+'問）<br><span class="sub">1問1答からは外してあります。問題・選択肢・答え・解説をそのまま表示するので、元のプリントの図と照らして直接確認できます</span></button>';
+}
+h+='<div class="row"><button data-act="reset">進捗リセット</button></div>';
+document.getElementById("app").innerHTML=h;
+}
+document.getElementById("app").addEventListener("click", function(ev){
+var b=ev.target.closest("button"); if(!b) return;
+var act=b.getAttribute("data-act"); if(!act) return;
+if(act==="mode"){ localStorage.setItem("cq_mode", b.getAttribute("data-m")); showHome(); }
+else if(act==="open-all"){ openCards(quizCards(), false); }
+else if(act==="open-shuffle"){ openCards(quizCards(), true); }
+else if(act==="open-lesson"){ var L=Number(b.getAttribute("data-lesson")); openCards(quizCards().filter(function(c){return c.lesson===L;}), false); }
+else if(act==="open-wrong-flash"){ var wc=wrongCards("all"); if(wc.length===0){ alert("該当する問題がありません"); return; } startFlash(wc.slice(), false); }
+else if(act==="switch-mode"){ switchMode(); }
+else if(act==="qlist"){ renderQList(); }
+else if(act==="qjump"){ state.idx=Number(b.getAttribute("data-i")); resetCardState(); backToCard(); }
+else if(act==="qback"){ backToCard(); }
+else if(act==="figures"){ showFigures(); }
+else if(act==="review"){ var cs=wrongCards(b.getAttribute("data-f")); if(cs.length===0){ alert("該当する問題がありません"); return; } startSession(cs.slice()); }
+else if(act==="reset"){ if(confirm("進捗と分類をすべてリセットしますか？")){ localStorage.removeItem("cq_progress"); showHome(); } }
+else if(act==="reveal"){ state.revealed=true; renderCard(); }
+else if(act==="mark-ok"){ markSelf(true); }
+else if(act==="mark-ng"){ markSelf(false); }
+else if(act==="opt"){ if(!state.graded){ state.selected=Number(b.getAttribute("data-i")); renderCard(); } }
+else if(act==="grade"){ gradeChoice(); }
+else if(act==="cls"){ var c=current(); setCls(c.id, Number(b.getAttribute("data-cls"))); renderCard(); }
+else if(act==="p-ok"){ setPart(Number(b.getAttribute("data-pi")), true); }
+else if(act==="p-ng"){ setPart(Number(b.getAttribute("data-pi")), false); }
+else if(act==="p-cls"){ setPartCls(Number(b.getAttribute("data-pi")), Number(b.getAttribute("data-cls"))); }
+else if(act==="review-parts"){ var ps=wrongParts(); if(ps.length===0){ alert("該当する部分がありません"); return; } startPartSession(ps); }
+else if(act==="f-reveal"){ state.revealed=!state.revealed; renderFlash(); }
+else if(act==="f-next"){ if(state.idx+1>=state.queue.length){ showHome(); } else { state.idx++; state.revealed=false; renderFlash(); } }
+else if(act==="f-prev"){ if(state.idx>0){ state.idx--; state.revealed=false; renderFlash(); } }
+else if(act==="pm-ok"){ markPartSingle(true); }
+else if(act==="pm-ng"){ markPartSingle(false); }
+else if(act==="pm-cls"){ var e=current(); var sp=storedParts(e.c.id); var m=sp[e.pi]||{correct:false,cls:0}; m.cls=Number(b.getAttribute("data-cls")); var marks=storedParts(e.c.id); marks[e.pi]=m; savePartResult(e.c, marks); renderCard(); }
+else if(act==="next"){ nextCard(); }
+else if(act==="home"){ showHome(); }
+});
+function showFigures(){
+state.screen="figures"; state.queue=[];
+document.getElementById("hdr-title").textContent="図が必要な問題";
+var figs=figureCards();
+var h='<div class="card"><div class="meta">図がないと解けない問題は1問1答から外し、ここにまとめています。元のプリントの図と照らして、答えと解説を直接確認してください。</div><div>'+figs.length+'問</div></div>';
+figs.forEach(function(c){
+h+='<div class="card"><div class="meta">'+esc(c.lessonTitle)+' ・ '+TYPE_LABEL[c.type]+'</div><div style="font-weight:bold;">'+esc(c.title)+'</div><div class="qtext">'+nl(c.question)+"</div></div>";
+if(c.options && c.options.length){
+h+='<div class="card"><div class="meta">選択肢</div>';
+c.options.forEach(function(op){ h+='<div style="margin-bottom:8px;">'+nl(op)+"</div>"; });
+h+='<hr><div class="result-ok">正解：'+c.correct+'番</div>';
+if(c.explanation) h+='<div class="etext" style="margin-top:8px;">'+nl(c.explanation)+"</div>";
+h+="</div>";
+}else if(c.answer){
+h+='<div class="card"><div class="meta">答え</div><div class="atext">'+nl(c.answer)+"</div>";
+if(c.explanation) h+='<hr><div class="etext">'+nl(c.explanation)+"</div>";
+h+="</div>";
+}
+});
+h+='<div class="row"><button class="primary" data-act="home">一覧に戻る</button></div>';
+document.getElementById("app").innerHTML=h;
+window.scrollTo(0,0);
+}
+function current(){ return state.queue[state.idx]; }
+function startSession(cards){
+if(cards.length===0){ alert("問題がありません"); return; }
+state.queue=cards; state.idx=0; state.sessionResults=[];
+state.selected=0; state.revealed=false; state.graded=false; state.selfMarked=false; state.lastCorrect=false; state.pmFor=null;
+state.mode="test"; state.screen="quiz"; renderCard();
+}
+function clsButtons(c){
+var r=prog(c.id); var cur=r? (r.cls||0):0;
+var h='<div class="cls"><div class="meta">この問題の理解度（あとから変更できます）</div><div class="row">';
+[1,2,0].forEach(function(n){
+h+='<button data-act="cls" data-cls="'+n+'" class="'+(cur===n?"sel":"")+'">'+(n===0?"未分類に戻す":("分類 "+n+"："+CLS_LABEL[n]))+"</button>";
+});
+return h+"</div></div>";
+}
+function renderCard(){
+var entry=current(); if(!entry){ showSummary(); return; }
+if(entry.pi!==undefined){ renderPartCard(entry); return; }
+var c=entry;
+document.getElementById("hdr-title").textContent=(state.idx+1)+" / "+state.queue.length+"問";
+var r=prog(c.id);
+var h="";
+h+='<div class="bar"><div style="width:'+Math.round(state.idx/state.queue.length*100)+'%"></div></div>';
+h+='<div class="cardtools"><button data-act="switch-mode">📖 単語帳で見る</button><button data-act="qlist">☰ 問題一覧</button></div>';
+h+='<div class="card"><div class="meta">'+esc(c.lessonTitle)+' ・ '+TYPE_LABEL[c.type]+(r?(' ・ 前回：'+(r.correct?"○ 正解":"× 間違い")+(r.correct?"":("（"+CLS_LABEL[r.cls||0]+"）"))):"")+'</div>';
+h+='<div class="qtext">'+nl(c.question)+"</div>";
+if(c.image) h+='<img class="qimg" src="'+esc(c.image)+'" alt="問題の図">';
+h+="</div>";
+if(c.type==="choice"){
+h+="<div>";
+c.options.forEach(function(op,i){
+var cls="opt";
+if(state.graded){ if(i+1===c.correct) cls+=" right"; else if(state.selected===i+1) cls+=" wrong"; }
+else if(state.selected===i+1) cls+=" sel";
+h+='<button class="'+cls+'" data-act="opt" data-i="'+(i+1)+'">'+nl(op)+"</button>";
+});
+h+="</div>";
+if(!state.graded){
+h+='<div class="row"><button class="primary" data-act="grade" '+(state.selected?"":"disabled")+">答え合わせ</button></div>";
+}else{
+h+='<div class="card">'+(state.lastCorrect?'<div class="result-ok">○ 正解！</div>':'<div class="result-ng">× 不正解</div>');
+h+='<div class="meta">正解：'+c.correct+'番</div>';
+if(c.explanation) h+='<div class="etext">'+nl(c.explanation)+"</div>";
+h+="</div>";
+if(!state.lastCorrect) h+=clsButtons(c);
+h+='<div class="row"><button class="primary" data-act="next">'+(state.idx+1>=state.queue.length?"結果を見る":"次の問題 →")+"</button></div>";
+}
+}else if(isMulti(c)){
+h+=multiHtml(c);
+}else{
+if(!state.revealed){
+h+='<div class="row"><button class="primary" data-act="reveal">答えを見る</button></div>';
+}else{
+h+='<div class="card"><div class="meta">答え</div><div class="atext">'+nl(c.answer)+"</div>";
+if(c.explanation) h+='<hr><div class="etext">'+nl(c.explanation)+"</div>";
+h+="</div>";
+if(!state.selfMarked){
+h+='<div class="row"><button data-act="mark-ok">○ わかった</button><button data-act="mark-ng">× わからなかった</button></div>';
+}else{
+h+='<div class="card">'+(state.lastCorrect?'<div class="result-ok">○ わかった</div>':'<div class="result-ng">× わからなかった</div>')+"</div>";
+h+='<div class="meta">押し間違えたら、もう一方のボタンを押せばその場で直せます（次の問題へ進むまで何度でも変更できます）</div>';
+h+='<div class="row markrow"><button data-act="mark-ok" class="'+(state.lastCorrect?"sel":"")+'">○ わかった</button><button data-act="mark-ng" class="'+(!state.lastCorrect?"sel":"")+'">× わからなかった</button></div>';
+if(!state.lastCorrect) h+=clsButtons(c);
+h+='<div class="row"><button class="primary" data-act="next">'+(state.idx+1>=state.queue.length?"結果を見る":"次の問題 →")+"</button></div>";
+}
+}
+}
+document.getElementById("app").innerHTML=h;
+window.scrollTo(0,0);
+}
+function gradeChoice(){
+var c=current(); if(!state.selected) return;
+state.graded=true; state.lastCorrect=(state.selected===c.correct);
+playSound(state.lastCorrect);
+saveResult(c.id, state.lastCorrect);
+state.sessionResults.push({card:c, correct:state.lastCorrect});
+renderCard();
+}
+function markSelf(ok){
+var c=current(); state.selfMarked=true; state.lastCorrect=ok;
+playSound(ok);
+saveResult(c.id, ok);
+var found=false;
+for(var i=0;i<state.sessionResults.length;i++){ if(state.sessionResults[i].card.id===c.id){ state.sessionResults[i].correct=ok; found=true; break; } }
+if(!found) state.sessionResults.push({card:c, correct:ok});
+renderCard();
+}
+function upsertSession(c, ok, partLabel){
+var found=false;
+for(var i=0;i<state.sessionResults.length;i++){ var x=state.sessionResults[i]; if(x.card.id===c.id && x.partLabel===partLabel){ x.correct=ok; found=true; break; } }
+if(!found) state.sessionResults.push({card:c, correct:ok, partLabel:partLabel});
+}
+function initParts(c){
+if(state.pmFor!==c.id){ state.pmFor=c.id; state.partMarks=JSON.parse(JSON.stringify(storedParts(c.id))); }
+}
+function setPart(pi, ok){
+var c=current(); initParts(c);
+var old=state.partMarks[pi]||{};
+playSound(ok);
+state.partMarks[pi]={correct:ok, cls: old.cls||0};
+var all=savePartResult(c, state.partMarks);
+if(all) upsertSession(c, c.parts.every(function(pt,i){ return state.partMarks[i].correct; }), undefined);
+renderCard();
+}
+function setPartCls(pi, cls){
+var c=current(); initParts(c);
+if(state.partMarks[pi]){ state.partMarks[pi].cls=cls; savePartResult(c, state.partMarks); }
+renderCard();
+}
+function multiHtml(c){
+initParts(c);
+var h="";
+if(!state.revealed){
+h+='<div class="row"><button class="primary" data-act="reveal">答えを見る</button></div>';
+return h;
+}
+h+='<div class="card"><div class="meta">答え（部分ごとに ○× を付けてください。次へ進む前なら押し直せます）</div>';
+c.parts.forEach(function(pt,i){
+var m=state.partMarks[i];
+h+='<div class="part"><div><b>'+esc(pt.label)+'</b></div><div class="atext">'+nl(pt.answer)+'</div>';
+h+='<div class="partbtns"><button data-act="p-ok" data-pi="'+i+'" class="'+(m&&m.correct?"sel-ok":"")+'">○ わかった</button><button data-act="p-ng" data-pi="'+i+'" class="'+(m&&!m.correct?"sel-ng":"")+'">× わからなかった</button></div>';
+if(m && !m.correct){
+h+='<div class="partbtns">';
+[1,2,0].forEach(function(n){ h+='<button data-act="p-cls" data-pi="'+i+'" data-cls="'+n+'" class="'+(((m.cls||0)===n)?"sel-cls":"")+'">'+(n===0?"未分類":("分類"+n+"："+CLS_LABEL[n]))+'</button>'; });
+h+='</div>';
+}
+h+='</div>';
+});
+h+='</div>';
+var marked=c.parts.filter(function(pt,i){ return !!state.partMarks[i]; }).length;
+if(marked<c.parts.length){
+h+='<div class="meta">あと '+(c.parts.length-marked)+' 個の部分に ○× を付けると次へ進めます</div>';
+}else{
+var allOk=c.parts.every(function(pt,i){ return state.partMarks[i].correct; });
+var wrongLabels=c.parts.filter(function(pt,i){ return !state.partMarks[i].correct; }).map(function(pt){ return pt.label; });
+h+='<div class="card">'+(allOk?'<div class="result-ok">○ 全部わかった</div>':'<div class="result-ng">× わからなかった部分：'+esc(wrongLabels.join("、"))+'</div>')+'</div>';
+h+='<div class="row"><button class="primary" data-act="next">'+(state.idx+1>=state.queue.length?"結果を見る":"次の問題 →")+'</button></div>';
+}
+return h;
+}
+function startPartSession(list){
+state.queue=list; state.idx=0; state.sessionResults=[];
+state.selected=0; state.revealed=false; state.graded=false; state.selfMarked=false; state.lastCorrect=false; state.pmFor=null;
+state.mode="test"; state.screen="quiz"; renderCard();
+}
+function markPartSingle(ok){
+var entry=current(); var c=entry.c;
+state.selfMarked=true; state.lastCorrect=ok;
+playSound(ok);
+var marks=JSON.parse(JSON.stringify(storedParts(c.id)));
+var old=marks[entry.pi]||{};
+marks[entry.pi]={correct:ok, cls: old.cls||0};
+savePartResult(c, marks);
+upsertSession(c, ok, c.parts[entry.pi].label);
+renderCard();
+}
+function renderPartCard(entry){
+var c=entry.c, pt=c.parts[entry.pi];
+document.getElementById("hdr-title").textContent=(state.idx+1)+" / "+state.queue.length+"問（部分復習）";
+var prev=storedParts(c.id)[entry.pi];
+var h="";
+h+='<div class="bar"><div style="width:'+Math.round(state.idx/state.queue.length*100)+'%"></div></div>';
+h+='<div class="cardtools"><button data-act="switch-mode">📖 単語帳で見る</button><button data-act="qlist">☰ 問題一覧</button></div>';
+h+='<div class="card"><div class="meta">'+esc(c.lessonTitle)+' ・ '+TYPE_LABEL[c.type]+' ・ 部分復習'+(prev?(' ・ 前回：'+(prev.correct?"○ わかった":"× わからなかった（"+CLS_LABEL[prev.cls||0]+"）")):"")+'</div>';
+h+='<div class="qtext">'+nl(c.question)+"</div>";
+if(c.image) h+='<img class="qimg" src="'+esc(c.image)+'" alt="問題の図">';
+h+="</div>";
+h+='<div class="card"><b>'+esc(pt.label)+'</b> の部分だけ答えてください</div>';
+if(!state.revealed){
+h+='<div class="row"><button class="primary" data-act="reveal">答えを見る</button></div>';
+}else{
+h+='<div class="card"><div class="meta">答え（'+esc(pt.label)+'）</div><div class="atext">'+nl(pt.answer)+'</div></div>';
+if(!state.selfMarked){
+h+='<div class="row"><button data-act="pm-ok">○ わかった</button><button data-act="pm-ng">× わからなかった</button></div>';
+}else{
+h+='<div class="card">'+(state.lastCorrect?'<div class="result-ok">○ わかった</div>':'<div class="result-ng">× わからなかった</div>')+'</div>';
+h+='<div class="meta">押し間違えたら、もう一方のボタンを押せばその場で直せます</div>';
+h+='<div class="row markrow"><button data-act="pm-ok" class="'+(state.lastCorrect?"sel":"")+'">○ わかった</button><button data-act="pm-ng" class="'+(!state.lastCorrect?"sel":"")+'">× わからなかった</button></div>';
+if(!state.lastCorrect){
+var cur=storedParts(c.id)[entry.pi]; var curCls=cur?(cur.cls||0):0;
+h+='<div class="cls"><div class="meta">この部分の理解度（あとから変更できます）</div><div class="row">';
+[1,2,0].forEach(function(n){ h+='<button data-act="pm-cls" data-cls="'+n+'" class="'+(curCls===n?"sel":"")+'">'+(n===0?"未分類に戻す":("分類 "+n+"："+CLS_LABEL[n]))+'</button>'; });
+h+='</div></div>';
+}
+h+='<div class="row"><button class="primary" data-act="next">'+(state.idx+1>=state.queue.length?"結果を見る":"次の部分 →")+'</button></div>';
+}
+}
+document.getElementById("app").innerHTML=h;
+window.scrollTo(0,0);
+}
+function nextCard(){
+state.idx++; state.selected=0; state.revealed=false; state.graded=false; state.selfMarked=false; state.lastCorrect=false; state.pmFor=null;
+if(state.idx>=state.queue.length){ showSummary(); } else { renderCard(); }
+}
+function startFlash(cards, shuffle){
+if(!cards || cards.length===0){ alert("問題がありません"); return; }
+var q=cards.slice();
+if(shuffle){ for(var i=q.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=q[i]; q[i]=q[j]; q[j]=t; } }
+state.queue=q; state.idx=0; state.revealed=false; state.sessionResults=[];
+state.mode="flash"; state.screen="flash"; renderFlash();
+}
+function renderFlash(){
+var c=current(); if(!c){ showHome(); return; }
+document.getElementById("hdr-title").textContent="単語帳 "+(state.idx+1)+" / "+state.queue.length;
+var h="";
+h+='<div class="bar"><div style="width:'+Math.round(state.idx/state.queue.length*100)+'%"></div></div>';
+h+='<div class="cardtools"><button data-act="switch-mode">✎ テストで解く</button><button data-act="qlist">☰ 問題一覧</button></div>';
+h+='<div class="card"><div class="meta">'+esc(c.lessonTitle)+' ・ '+TYPE_LABEL[c.type]+' ・ 丸暗記モード（記録されません）</div>';
+h+='<div class="qtext">'+nl(c.question)+"</div>";
+if(c.image) h+='<img class="qimg" src="'+esc(c.image)+'" alt="問題の図">';
+h+="</div>";
+if(c.type==="choice"){
+c.options.forEach(function(op,i){
+var cls="fopt";
+if(state.revealed && i+1===c.correct) cls+=" right";
+h+='<div class="'+cls+'">'+nl(op)+"</div>";
+});
+}
+if(!state.revealed){
+h+='<div class="row"><button class="primary" data-act="f-reveal">答えを見る</button></div>';
+}else{
+if(c.type==="choice"){
+h+='<div class="card"><div class="result-ok">正解：'+c.correct+'番</div>';
+if(c.explanation) h+='<div class="etext" style="margin-top:6px;">'+nl(c.explanation)+"</div>";
+h+="</div>";
+}else if(isMulti(c)){
+h+='<div class="card"><div class="meta">答え</div>';
+c.parts.forEach(function(pt){
+h+='<div class="part"><div><b>'+esc(pt.label)+'</b></div><div class="atext">'+nl(pt.answer)+"</div></div>";
+});
+if(c.explanation) h+='<hr><div class="etext">'+nl(c.explanation)+"</div>";
+h+="</div>";
+}else{
+h+='<div class="card"><div class="meta">答え</div><div class="atext">'+nl(c.answer)+"</div>";
+if(c.explanation) h+='<hr><div class="etext">'+nl(c.explanation)+"</div>";
+h+="</div>";
+}
+h+='<div class="row"><button data-act="f-reveal">答えを隠す</button></div>';
+}
+h+='<div class="partbtns"><button data-act="f-prev" '+(state.idx===0?"disabled":"")+'>← 前へ</button><button data-act="f-next">'+(state.idx+1>=state.queue.length?"一覧に戻る":"次へ →")+'</button><button data-act="home">終了</button></div>';
+document.getElementById("app").innerHTML=h;
+window.scrollTo(0,0);
+}
+function showSummary(){
+state.screen="summary";
+document.getElementById("hdr-title").textContent="結果";
+var res=state.sessionResults; var ok=res.filter(function(x){return x.correct;}).length;
+var wrong=res.filter(function(x){return !x.correct;});
+var h='<div class="card center"><div style="font-size:22px; font-weight:bold;">'+res.length+'問中 '+ok+'問 正解</div>';
+h+='<div class="meta">正解率 '+(res.length? Math.round(ok/res.length*100):0)+'%</div></div>';
+if(wrong.length){
+h+="<h2>間違えた問題</h2>";
+wrong.forEach(function(x){ var r=prog(x.card.id);
+h+='<div class="card"><div class="meta">'+esc(x.card.lessonTitle)+' ・ '+TYPE_LABEL[x.card.type]+' ・ '+(r?CLS_LABEL[r.cls||0]:"未分類")+'</div><div>'+esc(x.card.title)+(x.partLabel?('（'+esc(x.partLabel)+'）'):"")+"</div></div>"; });
+}
+h+='<div class="row"><button class="primary" data-act="home">一覧に戻る</button></div>';
+document.getElementById("app").innerHTML=h;
+window.scrollTo(0,0);
+}
+applyTheme();
+updateSoundBtn();
+fetch("questions.json").then(function(r){ return r.json(); }).then(function(d){
+DATA=d; DATA.cards.forEach(function(c){ if(c.image && typeof IMG_MAP!=="undefined"){ c.image=IMG_MAP[c.image]||c.image; } }); LESSONS=d.lessons; showHome();
+}).catch(function(e){
+document.getElementById("app").innerHTML="<p>問題データの読み込みに失敗しました。</p>";
+});
+</script>
+<script>
+if("serviceWorker" in navigator){ window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); }); }
+</script>
+</body>
+</html>
