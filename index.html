@@ -31,7 +31,7 @@ header .ttl{font-size:16px;}
 header button.small{padding:6px 8px; min-height:40px; font-size:15px;}
 }
 main{max-width:720px; margin:0 auto; padding:14px 14px 40px;}
-button{font:inherit; cursor:pointer; border-radius:12px; border:1px solid var(--border); background:var(--surface2); color:var(--text); padding:14px 16px; min-height:52px; width:100%; text-align:left;}
+button{font:inherit; cursor:pointer; border-radius:12px; border:1px solid var(--border); background:var(--surface2); color:var(--text); padding:14px 16px; min-height:52px; width:100%; text-align:left; touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;}
 button:active{opacity:.75;}
 button.primary{background:var(--accent); color:var(--accent-text); border-color:var(--accent); font-weight:bold; text-align:center;}
 button.ghost{background:transparent;}
@@ -85,8 +85,10 @@ html.pc body{font-size:16px;}
 html.pc header{padding:10px 24px;}
 html.pc main{max-width:1160px; padding:24px 32px 64px;}
 html.pc button{min-height:44px; padding:10px 14px;}
+@media (hover:hover){
 html.pc button:hover{border-color:var(--accent);}
 html.pc button.primary:hover{filter:brightness(1.1);}
+}
 html.pc .row{flex-direction:row; flex-wrap:wrap;}
 html.pc .row button{flex:1 1 180px; width:auto;}
 html.pc .modetabs{max-width:600px; margin-left:auto; margin-right:auto;}
@@ -103,6 +105,13 @@ html.pc .qimg{max-height:420px; object-fit:contain;}
 html.pc .kbd-help{display:block; margin-top:18px; color:var(--muted); font-size:13px; border:1px dashed var(--border); border-radius:10px; padding:8px 12px;}
 html.pc .partbtns button{min-height:40px;}
 @media (max-width:560px){ html.pc .lesson-grid{grid-template-columns:repeat(2,1fr);} }
+/* ===== touch-capable PC: bigger tap targets, no tap delay ===== */
+@media (any-pointer:coarse){
+html.pc button{min-height:52px; padding:14px 16px;}
+html.pc .partbtns button{min-height:48px; padding:10px 18px;}
+html.pc .cardtools button{padding:14px 8px;}
+header button.small{min-height:44px;}
+}
 </style>
 </head>
 <body>
