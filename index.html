@@ -170,7 +170,7 @@ if(filter==="none") return (r.cls||0)===0;
 return (r.cls||0)===Number(filter); });
 }
 
-function appMode(){ return localStorage.getItem("cq_mode")==="flash" ? "flash" : "test"; }
+function appMode(){ var m=localStorage.getItem("cq_mode"); return (m==="flash"||m==="review") ? m : "test"; }
 function shuffled(arr){ var q=arr.slice(); for(var i=q.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=q[i]; q[i]=q[j]; q[j]=t; } return q; }
 function openCards(cards, shuffle){
 if(!cards || cards.length===0){ alert("該当する問題がありません"); return; }
@@ -222,8 +222,9 @@ var mode=appMode();
 var h="";
 h+='<div class="card"><div class="meta">全'+quizCards().length+'問'+(figureCards().length?('（＋図が必要な問題 '+figureCards().length+'問）'):'')+'</div><div>回答済み '+totalAns+'問 ／ 正解 '+totalOk+'問 ／ 間違い '+wrongAll+'問</div>';
 h+='<div class="bar"><div style="width:'+(quizCards().length? Math.round(totalAns/quizCards().length*100):0)+'%"></div></div>';
-h+='<div class="row"><button class="primary" data-act="open-all">'+(mode==="flash"?"単語帳：全問（順番通り）":"テスト：全問スタート")+'</button></div></div>';
-h+='<div class="modetabs"><button data-act="mode" data-m="flash" class="'+(mode==="flash"?"sel":"")+'">📖 単語帳モード</button><button data-act="mode" data-m="test" class="'+(mode==="test"?"sel":"")+'">✎ テストモード</button></div>';
+if(mode==="review"){ h+='<div class="row"><button class="primary" data-act="review" data-f="all">復習：間違い全部（'+wrongAll+'問）</button></div></div>'; }
+else{ h+='<div class="row"><button class="primary" data-act="open-all">'+(mode==="flash"?"単語帳：全問（順番通り）":"テスト：全問スタート")+'</button></div></div>'; }
+h+='<div class="modetabs"><button data-act="mode" data-m="flash" class="'+(mode==="flash"?"sel":"")+'">📖 単語帳</button><button data-act="mode" data-m="test" class="'+(mode==="test"?"sel":"")+'">✎ テスト</button><button data-act="mode" data-m="review" class="'+(mode==="review"?"sel":"")+'">↺ 復習'+(wrongAll>0?("（"+wrongAll+"）"):"")+'</button></div>';
 if(mode==="flash"){
 h+='<div class="meta">記録されません。問題を見てタップで答えを確認しながら覚える用です。途中の問題から始めたい時は、どれか開いて上の「☰ 問題一覧」から直接飛べます。</div>';
 h+='<button class="lesson-btn" data-act="open-shuffle">全問（シャッフル）</button>';
@@ -232,19 +233,21 @@ var cnt=DATA.cards.filter(function(c){return c.lesson===Number(k);}).length;
 h+='<button class="lesson-btn" data-act="open-lesson" data-lesson="'+k+'">'+esc(LESSONS[k])+'<br><span class="sub">単語帳 ・ '+cnt+'問</span></button>';
 });
 if(wrongAll>0) h+='<button class="lesson-btn" data-act="open-wrong-flash">間違えた問題を単語帳で（'+wrongAll+'問）</button>';
-}else{
+}else if(mode==="test"){
 h+='<div class="meta">解いて記録するモードです。途中の問題から始めたい時は、どれか開いて上の「☰ 問題一覧」から直接飛べます。</div>';
 h+='<button class="lesson-btn" data-act="open-shuffle">全問（シャッフル）</button>';
 Object.keys(LESSONS).forEach(function(k){
 var st=lessonStats(Number(k));
 h+='<button class="lesson-btn" data-act="open-lesson" data-lesson="'+k+'">'+esc(LESSONS[k])+'<br><span class="sub">回答 '+st.ans+'/'+st.total+'問 ・ 正解 '+st.ok+'問</span></button>';
 });
-h+="<h2>復習（間違えた問題）</h2>";
+}else{
+h+='<div class="meta">間違えた問題だけを解き直す欄です。分類ごとに絞って復習できます。</div>';
 h+='<button class="lesson-btn" data-act="review" data-f="all">間違い全部（'+wrongAll+'問）</button>';
 h+='<button class="lesson-btn" data-act="review" data-f="1">全くわからない（'+w1+'問）</button>';
 h+='<button class="lesson-btn" data-act="review" data-f="2">少しわかる（'+w2+'問）</button>';
 h+='<button class="lesson-btn" data-act="review" data-f="none">未分類の間違い（'+w0+'問）</button>';
 h+='<button class="lesson-btn" data-act="review-parts">間違えた部分だけ復習（'+wrongParts().length+'件）<br><span class="sub">穴埋めの①〜⑤や記述の部分ごとに、間違えた部分だけを出し直します</span></button>';
+if(wrongAll>0) h+='<button class="lesson-btn" data-act="open-wrong-flash">間違えた問題を単語帳で見る（'+wrongAll+'問）<br><span class="sub">記録せず、答えを確認しながら覚え直す用</span></button>';
 }
 if(figureCards().length){
 h+="<h2>図が必要な問題</h2>";
