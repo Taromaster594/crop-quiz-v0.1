@@ -287,9 +287,9 @@ return "https://taromaster594.github.io/crop-quiz-v0.1/";
 async function buildQrUrls(){
 var payload=await compressPayload(cstore.get());
 var base=siteBaseUrl();
-if(payload.length<=1100) return [base+"#cq="+payload];
+if(payload.length<=2850) return [base+"#cq="+payload];
 var sid=Math.random().toString(36).slice(2,6);
-var size=1000; var n=Math.ceil(payload.length/size); var urls=[];
+var size=2850; var n=Math.ceil(payload.length/size); var urls=[];
 for(var i=0;i<n;i++){ urls.push(base+"#cq="+sid+"."+i+"."+n+"."+payload.slice(i*size,(i+1)*size)); }
 return urls;
 }
