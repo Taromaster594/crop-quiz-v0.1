@@ -344,7 +344,7 @@ document.getElementById("hdr-title").textContent="QRデータ受信中";
 document.getElementById("app").innerHTML='<div class="card"><div class="meta">分割されたQRコードを受信しています</div><div>'+got+' / '+n+' 枚 受信済み</div><div>パソコン画面の次のQRコードを、スマホのカメラで読み取ってください。全部そろうと自動で反映されます。</div></div><div class="row"><button data-act="recv-cancel">受信をやめる</button></div>';
 window.scrollTo(0,0);
 }
-async function handleHashImport(hashStr){
+async function handleHashImport(hashStr, inline){
 var h = hashStr!==undefined ? hashStr : (typeof location!=="undefined" ? location.hash : "");
 if(!h || h.indexOf("#cq=")!==0) return false;
 if(typeof history!=="undefined" && history.replaceState && typeof location!=="undefined"){ try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){} }
@@ -362,17 +362,74 @@ if(got>=total){
 var payload=""; for(var i=0;i<total;i++) payload+=all.parts[i];
 localStorage.removeItem("cq_chunks");
 await finishImport(payload);
-} else { renderReceive(got, total); }
+} else if(inline){ var st=document.getElementById("scan-status"); if(st) st.textContent=got+" / "+total+" 枚読み取り済み。次のQRコードを映してください。"; } else { renderReceive(got, total); }
 return true;
 }
 await finishImport(body);
 return true;
+}
+
+function scanStatus(msg){ var st=document.getElementById("scan-status"); if(st) st.textContent=msg; }
+function stopScan(){
+if(state.scanTimer && typeof window!=="undefined" && window.clearInterval) window.clearInterval(state.scanTimer);
+state.scanTimer=null;
+if(state.scanStream){ try{ state.scanStream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} state.scanStream=null; }
+}
+function renderScan(){
+clearQrTimer(); stopScan();
+state.screen="scan"; state.editing=null;
+document.getElementById("hdr-title").textContent="QRコードを読み取る";
+var h="";
+h+='<div class="card"><div class="meta">パソコン画面に表示されたQRコードを、カメラに映してください。読み取ると自動で反映されます。複数枚ある場合は、全部読み取るまで続けて映してください。</div>';
+h+='<video id="scan-video" autoplay playsinline muted style="width:100%; border-radius:12px; background:#000;"></video>';
+h+='<div class="meta" id="scan-status">カメラを起動しています…</div></div>';
+h+='<div class="row"><button data-act="scan-stop">読み取りをやめる</button></div>';
+h+=kbdHelp();
+document.getElementById("app").innerHTML=h;
+window.scrollTo(0,0);
+startScan();
+}
+async function startScan(){
+if(typeof navigator==="undefined" || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof BarcodeDetector==="undefined"){
+scanStatus("このブラウザ／アプリはカメラ読み取りに対応していません。スマホ標準のカメラアプリでQRコードを読み取ってください（Web版が開いて自動で反映されます）。");
+return;
+}
+try{
+state.scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+var v=document.getElementById("scan-video");
+if(!v || state.screen!=="scan"){ stopScan(); return; }
+v.srcObject=state.scanStream;
+state.scanDetector=new BarcodeDetector({formats:["qr_code"]});
+state.scanBusy=false;
+scanStatus("QRコードをカメラに映してください");
+if(typeof window!=="undefined" && window.setInterval){ state.scanTimer=window.setInterval(scanTick, 350); }
+}catch(e){
+scanStatus("カメラを起動できませんでした。ブラウザ／アプリのカメラ許可を確認してください。");
+}
+}
+async function scanTick(){
+if(state.screen!=="scan" || state.scanBusy) return;
+var v=document.getElementById("scan-video");
+if(!v || !state.scanDetector) return;
+state.scanBusy=true;
+try{
+var codes=await state.scanDetector.detect(v);
+for(var i=0;i<codes.length;i++){
+var raw=codes[i].rawValue||"";
+var pos=raw.indexOf("#cq=");
+if(pos>=0){ await handleHashImport(raw.slice(pos), true); if(state.screen!=="scan"){ stopScan(); } state.scanBusy=false; return; }
+}
+}catch(e){}
+state.scanBusy=false;
 }
 function renderTransfer(){
 state.screen="transfer"; state.editing=null;
 document.getElementById("hdr-title").textContent="答えデータの移行";
 var h="";
 h+='<div class="card"><div class="meta">書き換えた答えは '+customCount()+' 件（この端末の中に保存されています）</div><div>別の端末へは、①ここでファイルに書き出し → ②ファイルを移動 → ③移動先で読み込み、の順で引き継げます。読み込みは今ある書き換えに上書きマージされます。</div></div>';
+h+="<h2>QRコードを読み取る（この端末で受け取る）</h2>";
+h+='<div class="meta">パソコン画面にQRコードが表示されている時に使います。この端末のカメラで読み取ると、そのまま反映されます。Android版アプリとWeb版の両方で使えます。</div>';
+h+='<div class="row"><button class="primary" data-act="scan-show">📷 QRコードを読み取る</button></div>';
 h+="<h2>QRコードでスマホへ送る</h2>";
 h+='<div class="meta">パソコンで開いている時に便利です。QRコードを表示してスマホのカメラで読み取ると、ファイルなしで書き換えがそのまま反映されます。データが大きい時は自動で複数枚に分かれます。</div>';
 h+='<div class="row"><button class="primary" data-act="qr-show">QRコードを表示する</button></div>';
@@ -514,7 +571,7 @@ state.screen = state.mode==="flash" ? "flash" : "quiz";
 renderCurrent();
 }
 function showHome(){
-clearQrTimer();
+clearQrTimer(); stopScan();
 state.screen="home"; state.queue=[]; state.partSession=false;
 document.getElementById("hdr-title").textContent="作物学1問1答";
 var p=store.get(); var totalAns=0, totalOk=0;
@@ -605,6 +662,8 @@ else if(act==="edit-save"){ saveEdit(b); }
 else if(act==="edit-reset"){ resetEdit(b); }
 else if(act==="transfer"){ clearQrTimer(); renderTransfer(); }
 else if(act==="qr-show"){ renderQrScreen(); }
+else if(act==="scan-show"){ renderScan(); }
+else if(act==="scan-stop"){ stopScan(); showHome(); }
 else if(act==="qr-prev"){ if(state.qrUrls && state.qrUrls.length){ state.qrIdx=(state.qrIdx+state.qrUrls.length-1)%state.qrUrls.length; drawQrScreen(); } }
 else if(act==="qr-next"){ if(state.qrUrls && state.qrUrls.length){ state.qrIdx=(state.qrIdx+1)%state.qrUrls.length; drawQrScreen(); } }
 else if(act==="qr-auto"){ if(state.qrTimer){ clearQrTimer(); } else if(typeof window!=="undefined" && window.setInterval){ state.qrTimer=window.setInterval(function(){ if(state.screen!=="qr"){ clearQrTimer(); return; } if(state.qrUrls && state.qrUrls.length>1){ state.qrIdx=(state.qrIdx+1)%state.qrUrls.length; drawQrScreen(); } }, 2500); } drawQrScreen(); }
