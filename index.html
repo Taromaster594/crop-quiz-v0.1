@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>作物学1問1答</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#121218">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="作物学1問1答">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
 :root{
 --bg:#121218; --surface:#1d1d27; --surface2:#262633; --text:#f2f2f5; --muted:#a7a7b5;
@@ -129,9 +129,11 @@ header button.small{min-height:44px;}
 "use strict";
 var DATA=null, LESSONS={};
 var state={ screen:"home", mode:"test", queue:[], idx:0, selected:0, revealed:false, graded:false, sessionResults:[] };
+function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+function lsRemove(k){ try{ localStorage.removeItem(k); }catch(e){} }
 var store={
 get:function(){ try{ return JSON.parse(localStorage.getItem("cq_progress")||"{}"); }catch(e){ return {}; } },
-set:function(p){ localStorage.setItem("cq_progress", JSON.stringify(p)); }
+set:function(p){ lsSet("cq_progress", JSON.stringify(p)); }
 };
 function prog(id){ var p=store.get(); return p[id]||null; }
 function saveResult(id, correct, cls){
@@ -143,7 +145,7 @@ function setCls(id, cls){ var p=store.get(); if(p[id]){ p[id].cls=cls; store.set
 
 var cstore={
 get:function(){ try{ return JSON.parse(localStorage.getItem("cq_custom")||"{}"); }catch(e){ return {}; } },
-set:function(p){ localStorage.setItem("cq_custom", JSON.stringify(p)); }
+set:function(p){ lsSet("cq_custom", JSON.stringify(p)); }
 };
 function cust(id){ var p=cstore.get(); return p[id]||{}; }
 function ansOf(c){ var cu=cust(c.id); return (cu.a!==undefined)? cu.a : c.answer; }
@@ -313,9 +315,12 @@ function clearQrTimer(){ if(state.qrTimer && typeof window!=="undefined" && wind
 async function renderQrScreen(){
 clearQrTimer();
 state.screen="qr"; state.editing=null;
+var gen=(state.qrGen=(state.qrGen||0)+1);
 document.getElementById("hdr-title").textContent="QRコードでスマホへ送る";
 document.getElementById("app").innerHTML='<div class="card">QRコードを生成中…</div>';
-state.qrUrls=await buildQrUrls(); state.qrIdx=0;
+var urls=await buildQrUrls();
+if(state.qrGen!==gen || state.screen!=="qr") return;
+state.qrUrls=urls; state.qrIdx=0;
 drawQrScreen();
 }
 function drawQrScreen(){
@@ -351,7 +356,7 @@ if(!entries){ alert("QRのデータを読み取れませんでした"); showHome
 var r=applyImportEntries(entries);
 state.screen="imported"; state.editing=null;
 document.getElementById("hdr-title").textContent="読み込み完了";
-document.getElementById("app").innerHTML='<div class="card"><div class="meta">QRコードから読み込みました</div><div>✅ '+r.n+' 件の書き換えを反映しました'+(r.skip?('／'+r.skip+'件は対象外でした'):'')+'</div></div><div class="row"><button class="primary" data-act="home">ホームへ</button></div>';
+document.getElementById("app").innerHTML='<div class="card"><div class="meta">QRコードから読み込みました</div><div>'+(r.n>0?('✅ '+r.n+' 件の書き換えを反映しました'+(r.skip?('／'+r.skip+'件は対象外でした'):'')):'書き換えデータが含まれていませんでした（0件）。送る側で、答えを書き換えた状態でQRコードを表示してください。')+'</div></div><div class="row"><button class="primary" data-act="home">ホームへ</button></div>';
 window.scrollTo(0,0);
 }
 function renderReceive(got, n){
@@ -372,11 +377,11 @@ var all=null;
 try{ all=JSON.parse(localStorage.getItem("cq_chunks")||"null"); }catch(e){}
 if(!all || all.sid!==sid || all.n!==total) all={sid:sid, n:total, parts:{}};
 all.parts[idx]=data;
-localStorage.setItem("cq_chunks", JSON.stringify(all));
+lsSet("cq_chunks", JSON.stringify(all));
 var got=Object.keys(all.parts).length;
 if(got>=total){
 var payload=""; for(var i=0;i<total;i++) payload+=all.parts[i];
-localStorage.removeItem("cq_chunks");
+lsRemove("cq_chunks");
 await finishImport(payload);
 } else if(inline){ var st=document.getElementById("scan-status"); if(st) st.textContent=got+" / "+total+" 枚読み取り済み。次のQRコードを映してください。"; } else { renderReceive(got, total); }
 return true;
@@ -513,12 +518,12 @@ var p=curSnd.play(); if(p && p.catch) p.catch(function(){});
 }catch(e){}
 }
 document.getElementById("btn-sound").addEventListener("click", function(){
-localStorage.setItem("cq_sound", soundOn()?"off":"on"); updateSoundBtn();
+lsSet("cq_sound", soundOn()?"off":"on"); updateSoundBtn();
 if(soundOn()) playSound(true);
 });
 document.getElementById("btn-theme").addEventListener("click", function(){
 var t=localStorage.getItem("cq_theme")||"dark";
-localStorage.setItem("cq_theme", t==="dark"?"light":"dark"); applyTheme();
+lsSet("cq_theme", t==="dark"?"light":"dark"); applyTheme();
 });
 document.getElementById("btn-back").addEventListener("click", function(){ back(); });
 window.__cqBack=function(){ if(state.screen==="home"){ return "exit"; } back(); return "ok"; };
@@ -560,10 +565,10 @@ state.queue.forEach(function(e){ if(!seen[e.c.id]){ seen[e.c.id]=1; cards.push(e
 var curId=current().c.id, idx=0;
 cards.forEach(function(c,i){ if(c.id===curId) idx=i; });
 state.queue=cards; state.idx=idx; state.partSession=false; state.mode="flash"; state.screen="flash";
-localStorage.setItem("cq_mode","flash"); resetCardState(); renderFlash(); return;
+lsSet("cq_mode","flash"); resetCardState(); renderFlash(); return;
 }
 state.mode = state.mode==="flash" ? "test" : "flash";
-localStorage.setItem("cq_mode", state.mode);
+lsSet("cq_mode", state.mode);
 state.screen = state.mode==="flash" ? "flash" : "quiz";
 resetCardState(); renderCurrent();
 }
@@ -643,7 +648,7 @@ document.getElementById("app").innerHTML=h;
 document.getElementById("app").addEventListener("click", function(ev){
 var b=ev.target.closest("button"); if(!b) return;
 var act=b.getAttribute("data-act"); if(!act) return;
-if(act==="mode"){ localStorage.setItem("cq_mode", b.getAttribute("data-m")); showHome(); }
+if(act==="mode"){ lsSet("cq_mode", b.getAttribute("data-m")); showHome(); }
 else if(act==="open-all"){ openCards(quizCards(), false); }
 else if(act==="open-shuffle"){ openCards(quizCards(), true); }
 else if(act==="open-lesson"){ var L=Number(b.getAttribute("data-lesson")); openCards(quizCards().filter(function(c){return c.lesson===L;}), false); }
@@ -654,7 +659,7 @@ else if(act==="qjump"){ state.idx=Number(b.getAttribute("data-i")); resetCardSta
 else if(act==="qback"){ backToCard(); }
 else if(act==="figures"){ showFigures(); }
 else if(act==="review"){ var cs=wrongCards(b.getAttribute("data-f")); if(cs.length===0){ alert("該当する問題がありません"); return; } startSession(cs.slice()); }
-else if(act==="reset"){ if(confirm("進捗と分類をすべてリセットしますか？")){ localStorage.removeItem("cq_progress"); showHome(); } }
+else if(act==="reset"){ if(confirm("進捗と分類をすべてリセットしますか？")){ lsRemove("cq_progress"); showHome(); } }
 else if(act==="reveal"){ state.revealed=true; renderCard(); }
 else if(act==="mark-ok"){ markSelf(true); }
 else if(act==="mark-ng"){ markSelf(false); }
@@ -683,10 +688,10 @@ else if(act==="scan-stop"){ stopScan(); showHome(); }
 else if(act==="qr-prev"){ if(state.qrUrls && state.qrUrls.length){ state.qrIdx=(state.qrIdx+state.qrUrls.length-1)%state.qrUrls.length; drawQrScreen(); } }
 else if(act==="qr-next"){ if(state.qrUrls && state.qrUrls.length){ state.qrIdx=(state.qrIdx+1)%state.qrUrls.length; drawQrScreen(); } }
 else if(act==="qr-auto"){ if(state.qrTimer){ clearQrTimer(); } else if(typeof window!=="undefined" && window.setInterval){ state.qrTimer=window.setInterval(function(){ if(state.screen!=="qr"){ clearQrTimer(); return; } if(state.qrUrls && state.qrUrls.length>1){ state.qrIdx=(state.qrIdx+1)%state.qrUrls.length; drawQrScreen(); } }, 2500); } drawQrScreen(); }
-else if(act==="recv-cancel"){ localStorage.removeItem("cq_chunks"); showHome(); }
+else if(act==="recv-cancel"){ lsRemove("cq_chunks"); showHome(); }
 else if(act==="dl-export"){ downloadExport(); }
 else if(act==="imp-apply"){ applyImport(); }
-else if(act==="cust-clear"){ if(confirm("書き換えた答えを全部消して、元の答えに戻しますか？")){ localStorage.removeItem("cq_custom"); renderTransfer(); } }
+else if(act==="cust-clear"){ if(confirm("書き換えた答えを全部消して、元の答えに戻しますか？")){ lsRemove("cq_custom"); renderTransfer(); } }
 else if(act==="home"){ showHome(); }
 });
 function showFigures(){
@@ -951,7 +956,6 @@ if(c.type==="choice"){
 h+='<div class="card"><div class="result-ok">正解：'+c.correct+'番</div>';
 if(c.explanation) h+='<div class="etext" style="margin-top:6px;">'+nl(expOf(c))+"</div>";
 h+="</div>";
-if(c.explanation) h+=editBtn("exp");
 }else if(isMulti(c)){
 h+='<div class="card"><div class="meta">答え</div>';
 c.parts.forEach(function(pt,pi){
@@ -965,7 +969,8 @@ h+='<div class="card"><div class="meta">答え</div><div class="atext">'+nl(ansO
 if(c.explanation) h+='<hr><div class="etext">'+nl(expOf(c))+"</div>";
 h+="</div>";
 }
-h+=editBtn("ans"); if(c.explanation) h+=editBtn("exp");
+if(c.type!=="choice" && !isMulti(c)) h+=editBtn("ans");
+if(c.explanation) h+=editBtn("exp");
 h+='<div class="row"><button data-act="f-reveal">答えを隠す</button></div>';
 }
 h+='<div class="partbtns"><button data-act="f-prev" '+(state.idx===0?"disabled":"")+'>← 前へ</button><button data-act="f-next">'+(state.idx+1>=state.queue.length?"一覧に戻る":"次へ →")+'</button><button data-act="home">終了</button></div>';
@@ -1003,7 +1008,7 @@ b.title = "表示モード：" + (pref==="pc" ? "PC固定" : (pref==="sp" ? "ス
 }
 document.getElementById("btn-layout").addEventListener("click", function(){
 var cur=layoutPref(); var nxt = cur==="auto" ? "pc" : (cur==="pc" ? "sp" : "auto");
-localStorage.setItem("cq_layout", nxt); applyLayout();
+lsSet("cq_layout", nxt); applyLayout();
 });
 if(window.matchMedia){
 var mq=window.matchMedia("(min-width: 900px)");
