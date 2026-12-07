@@ -223,9 +223,12 @@ try{ var j2=JSON.parse(String(text).trim()); if(j2 && j2.entries) return j2.entr
 return null;
 }
 function downloadExport(){
-if(!document.createElement || typeof URL==="undefined" || !URL.createObjectURL) return;
-try{
 var text=buildExportText();
+if(typeof window!=="undefined" && window.CropQuizBridge && window.CropQuizBridge.saveTextFile){
+try{ window.CropQuizBridge.saveTextFile("cropquiz-custom-answers.txt", text); return; }catch(e){}
+}
+if(!document.createElement || typeof URL==="undefined" || !URL.createObjectURL){ alert("この環境ではダウンロードできません。上のテキストをコピーして保存してください。"); return; }
+try{
 var blob=new Blob([text], {type:"text/plain;charset=utf-8"});
 var url=URL.createObjectURL(blob);
 var a=document.createElement("a"); a.href=url; a.download="cropquiz-custom-answers.txt";
@@ -238,7 +241,11 @@ var ta=document.getElementById("imp-text"); var text=ta? ta.value : "";
 var entries=parseImportText(text||"");
 if(!entries){ alert("読み込めませんでした。書き出したファイルの内容をそのまま貼ってください。"); return; }
 var r=applyImportEntries(entries);
-alert(r.n+"件の書き換えを読み込みました"+(r.skip?("／"+r.skip+"件は対象外でした"):""));
+if(r.n===0){
+alert("ファイルは読み取れましたが、中に書き換えデータがありませんでした（0件）。書き出し元の端末で、答えを書き換えた状態で書き出してから、そのファイルを読み込んでください。");
+return;
+}
+alert(r.n+"件の書き換えを読み込みました"+(r.skip?("／"+r.skip+"件は対象外でした"):"")+"。現在の書き換えは合計 "+customCount()+" 件です。");
 showHome();
 }
 function applyImportEntries(entries){
